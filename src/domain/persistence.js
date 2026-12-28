@@ -34,19 +34,30 @@ function toEntry(card, orderIndex, existing, now) {
   };
 }
 
-const newSession = (date) => ({ id: newId(), date, note: '', finishedAt: null, healthWorkoutSavedBy: null, entries: [] });
+const newSession = (date, groupId) => ({ id: newId(), date, groupId, note: '', finishedAt: null, healthWorkoutSavedBy: null, entries: [] });
 
 function putSession(state, session) {
   const isKnown = state.sessions.some((other) => other.id === session.id);
   return { ...state, sessions: isKnown ? state.sessions.map((other) => (other.id === session.id ? session : other)) : [...state.sessions, session] };
 }
 
-/** Srovná trénink dne s kartami na obrazovce. Prázdné karty se neukládají. */
-export function persistCards(state, { day, cards, now }) {
-  const session = sessionOn(state.sessions, day) ?? newSession(day);
+/** Cviky, o kterých obrazovka neví (přišly z jiného zařízení). Bez seznamu odebraných platí jen karty. */
+function foreignEntries(entries, cards, removedIds) {
+  if (!removedIds) return [];
+  const known = new Set([...removedIds, ...cards.map((card) => card.id)]);
+  return entries.filter((entry) => !known.has(entry.id));
+}
+
+/**
+ * Srovná trénink dne s kartami na obrazovce. Prázdné karty se neukládají.
+ * groupId = společný trénink víc lidí; removedIds = cviky, které uživatel z tréninku odebral.
+ */
+export function persistCards(state, { day, cards, now, groupId = null, removedIds = null }) {
+  const session = sessionOn(state.sessions, day) ?? newSession(day, groupId);
   const existing = new Map(session.entries.map((entry) => [entry.id, entry]));
   const entries = cards.map((card, index) => toEntry(card, index, existing.get(card.id), now)).filter((entry) => entry.sets.length);
-  return putSession(state, { ...session, entries });
+  const foreign = foreignEntries(session.entries, cards, removedIds).map((entry, index) => ({ ...entry, orderIndex: cards.length + index }));
+  return putSession(state, { ...session, entries: [...entries, ...foreign] });
 }
 
 const addEvent = (state, type, date, metadata = null) => (
@@ -80,10 +91,10 @@ function awardStreak(state, day, today, resolver) {
 }
 
 /** „Uložit trénink“: uloží karty, označí trénink za dokončený a připíše body (při úpravě hotového ne znovu). */
-export function finishWorkout(state, { day, today, cards, now, isEditing }) {
+export function finishWorkout(state, { day, today, cards, now, isEditing, groupId, removedIds }) {
   const finished = cards.map((card) => ({
     ...card, sets: card.sets.map((row) => (isFilled(row) && !row.completedAt ? { ...row, completedAt: now.toISOString() } : row)) }));
-  const saved = persistCards(state, { day, cards: finished, now });
+  const saved = persistCards(state, { day, cards: finished, now, groupId, removedIds });
   const session = sessionOn(saved.sessions, day);
   const closed = putSession(saved, { ...session, finishedAt: session.finishedAt ?? now.toISOString() });
   const counted = isEditing ? closed : {

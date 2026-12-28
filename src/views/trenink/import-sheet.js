@@ -4,6 +4,7 @@ import { button, card, field, muted, row, segmented, spacer, textArea } from '..
 import { el } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { openSheet } from '../../ui/sheet.js';
+import { personSwitch } from '../person-switch.js';
 
 const EXAMPLE = `{
   "entries": [
@@ -47,7 +48,7 @@ export function openImport(app) {
       try {
         const entries = parseImport(content);
         if (!entries.length) throw new Error('V JSON nejsou žádné záznamy (entries).');
-        current = { ...EMPTY, entries, source, preview: previewImport(app.state(), entries) };
+        current = { ...EMPTY, entries, source, preview: previewImport(app.personal(), entries) };
       } catch (error) {
         current = { ...EMPTY, error: error.message };
       }
@@ -68,13 +69,15 @@ export function openImport(app) {
       }
     };
     const run = () => {
-      const { state, result } = importEntries(app.state(), current.entries, { strategy, now: app.now() });
-      current = { ...current, result };
-      app.store.update(() => state);
+      app.updatePersonal((view) => {
+        const { state, result } = importEntries(view, current.entries, { strategy, now: app.now() });
+        current = { ...current, result };
+        return state;
+      });
     };
     const { preview, result, error, source } = current;
     return { body: [
-      muted('Tělesná váha, pas i cviky se sériemi a váhami v jednom JSON.'),
+      personSwitch(app), muted('Tělesná váha, pas i cviky se sériemi a váhami v jednom JSON.'),
       field('Vybrat JSON soubor', file), button('Vložit ze schránky', paste, { kind: 'outline' }),
       field('Nebo vlož text', textArea('import-text', text, (next) => { text = next; }, { spellcheck: false })),
       button('Načíst text', () => load(text, 'z textu'), { kind: 'outline' }),

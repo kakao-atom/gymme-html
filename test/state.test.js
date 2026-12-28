@@ -16,7 +16,7 @@ test('platný JSON se načte', () => assert.deepEqual(parseState(JSON.stringify(
 
 test('stav z novější verze appky se odmítne, aby se nepoškodil', () => {
   const state = makeState();
-  const newer = { ...state, meta: { ...state.meta, schemaVersion: 2 } };
+  const newer = { ...state, meta: { ...state.meta, schemaVersion: 99 } };
   assert.throws(() => parseState(JSON.stringify(newer)), /novější verze/);
 });
 

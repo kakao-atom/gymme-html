@@ -14,6 +14,8 @@ import { ask, openSheet, toast } from '../../ui/sheet.js';
 import { openReadinessForm } from '../trenink/readiness-card.js';
 import { openCatalog } from './catalog-sheet.js';
 import { dataSection, syncSection } from './data-section.js';
+import { peopleSection } from './people-section.js';
+import { personSwitch } from '../person-switch.js';
 import { openMigration } from './migration-sheet.js';
 
 const VERSION = '1.0';
@@ -45,23 +47,23 @@ export function setOneRepMax(state, name, text) {
 }
 
 function maxesSection(app) {
-  const { catalog, sessions, oneRepMax } = app.state();
-  return card({}, el('h2', { textContent: 'Maxima (1RM)' }), MAIN_LIFTS.map((key) => {
+  const { catalog, sessions, oneRepMax } = app.personal();
+  return card({}, el('h2', { textContent: 'Maxima (1RM)' }), personSwitch(app), MAIN_LIFTS.map((key) => {
     const name = programExerciseName(key, catalog);
-    const commit = (event) => app.store.update((state) => setOneRepMax(state, name, event.target.value));
+    const commit = (event) => app.updatePersonal((state) => setOneRepMax(state, name, event.target.value));
     return row(el('div', { className: 'grow' }, el('span', { textContent: LIFT_TITLES[key] }), el('small', { textContent: estimateText(estimate(name, app.today(), sessions)) })),
       textInput(`max-${key}`, oneRepMax[name] ? formatWeight(oneRepMax[name]) : '', () => {}, { className: 'short', inputMode: 'decimal', placeholder: 'Vlastní', 'aria-label': `${LIFT_TITLES[key]} – vlastní maximum v kg`, onchange: commit }), 'kg');
   }), muted('Z maxima se počítají váhy sérií v % (dynamické týdny, deload). Prázdné pole = odhad z historie.'));
 }
 
 function readinessSection(app) {
-  const baseline = app.state().healthBaseline;
+  const baseline = app.personal().healthBaseline;
   const days = baseline?.dataPointCount ?? 0;
   const values = baseline ? [baseline.sleepDuration && `spánek ${formatWeight(baseline.sleepDuration / 3600)} h`, baseline.rhr && `klidový tep ${Math.round(baseline.rhr)}`,
     baseline.hrv && `HRV ${Math.round(baseline.hrv)} ms`, baseline.steps && `kroky ${Math.round(baseline.steps)}`].filter(Boolean).join(' · ') : '';
   const reset = async () => {
     if (await ask('Začít normál znovu? Skóre se ukáže až po sedmi nových dnech. Dosavadní záznamy zůstanou.', 'Začít znovu', { isDanger: true })) {
-      app.store.update((state) => ({ ...state, healthBaseline: null }));
+      app.updatePersonal((state) => ({ ...state, healthBaseline: null }));
     }
   };
   return card({}, el('h2', { textContent: 'Připravenost' }), button('Zadat dnešní hodnoty', () => openReadinessForm(app), { kind: 'outline' }),
@@ -101,7 +103,7 @@ export const refreshSyncSection = (app, data) => document.getElementById(SYNC_ID
 /** data = { engine, backup, connect, disconnect, restore, ping, importFile, storageText, startOnboarding } */
 export function openSettings(app, data) {
   openSheet({ title: 'Nastavení', className: 'tall', closeLabel: 'Hotovo', render: (sheet) => ({ body: [
-    trainingSection(app, data), maxesSection(app), FEATURES.readiness ? readinessSection(app) : null, remindersSection(app), displaySection(app), el('div', { id: SYNC_ID }, syncSection(app, data)), dataSection(app, data),
+    peopleSection(app), trainingSection(app, data), maxesSection(app), FEATURES.readiness ? readinessSection(app) : null, remindersSection(app), displaySection(app), el('div', { id: SYNC_ID }, syncSection(app, data)), dataSection(app, data),
     card({}, el('h2', { textContent: 'Ostatní' }), row(el('span', { textContent: 'Verze' }), spacer(), el('span', { className: 'muted', textContent: VERSION })),
       button('Resetovat tutoriál', () => {
         sheet.close();

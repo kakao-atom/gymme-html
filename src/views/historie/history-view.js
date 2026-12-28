@@ -8,6 +8,7 @@ import { el } from '../../ui/dom.js';
 import { capitalize, plural, setCountLabel, setText, shortDay } from '../../ui/format.js';
 import { muscleIcon } from '../../ui/icons.js';
 import { ask, openSheet, toast } from '../../ui/sheet.js';
+import { personSwitch } from '../person-switch.js';
 import { PANELS } from '../grafy/charts-view.js';
 
 const PAGE_SIZE = 20;
@@ -58,7 +59,7 @@ export function createHistoryView(app) {
       toast('Nejdřív ulož nebo zruš rozdělaný trénink.', true);
       return;
     }
-    app.workout.resume(session.date);
+    app.workout.resume(session.date, [app.person()]);
     app.setTab('training');
   }
 
@@ -81,7 +82,7 @@ export function createHistoryView(app) {
   }
 
   function liftsPanel() {
-    const sessions = app.state().sessions.toSorted((a, b) => b.date.localeCompare(a.date));
+    const sessions = app.personal().sessions.toSorted((a, b) => b.date.localeCompare(a.date));
     if (!sessions.length) return emptyState('list', 'Zatím žádné tréninky');
     return [lastLifts(sessions), sessions.slice(0, visible).map(sessionCard), sessions.length > visible ? button('Zobrazit starší', () => {
       visible += PAGE_SIZE;
@@ -95,7 +96,7 @@ export function createHistoryView(app) {
   }
 
   function bodyPanel() {
-    const stats = app.state().bodyStats.toSorted((a, b) => b.date.localeCompare(a.date));
+    const stats = app.personal().bodyStats.toSorted((a, b) => b.date.localeCompare(a.date));
     if (!stats.length) return emptyState('list', 'Zatím žádné tělesné záznamy');
     const decimal = (value) => fixed1(value).replace('.', ',');
     return card({ className: 'body-list' }, stats.map((stat) => row(
@@ -106,5 +107,5 @@ export function createHistoryView(app) {
       iconButton('trash', `Smazat měření ${formatDay(stat.date)}`, () => removeStat(stat), { className: 'danger' }))));
   }
 
-  return { render: () => [tabHeader('Historie', 'list'), segmented('Panel', PANELS, app.panel, app.setPanel), app.panel === 'lifts' ? liftsPanel() : bodyPanel()] };
+  return { render: () => [tabHeader('Historie', 'list'), personSwitch(app), segmented('Panel', PANELS, app.panel, app.setPanel), app.panel === 'lifts' ? liftsPanel() : bodyPanel()] };
 }

@@ -1,8 +1,9 @@
-// Kontrola tvaru stavu appky (schemaVersion 1). Vrací seznam chyb, prázdný seznam = v pořádku.
-export const SCHEMA_VERSION = 1;
+// Kontrola tvaru stavu appky (schemaVersion 2). Vrací seznam chyb, prázdný seznam = v pořádku.
+export const SCHEMA_VERSION = 2;
 const SET_TYPES = new Set(['R', 'T', 'L', 'D']);
-const ARRAYS = ['exercises', 'dayOverrides', 'sessions', 'bodyStats', 'scoreEvents', 'readiness'];
-const OBJECTS = ['meta', 'settings', 'catalog', 'aliases', 'program', 'oneRepMax', 'flags'];
+const PERSONAL = ['sessions', 'bodyStats', 'scoreEvents', 'readiness'];
+const ARRAYS = ['people', 'exercises', 'dayOverrides', 'sessions', 'bodyStats', 'scoreEvents', 'readiness'];
+const OBJECTS = ['meta', 'settings', 'catalog', 'aliases', 'program', 'oneRepMax', 'healthBaseline', 'flags'];
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isAmount = (value) => Number.isFinite(value) && value >= 0;
@@ -34,6 +35,18 @@ function checkSet(set) {
   ];
 }
 
+function checkPeople(people, state) {
+  const known = new Set(people.map((person) => person.id));
+  const isUnknown = (id) => !known.has(id);
+  const unknown = [
+    ...PERSONAL.flatMap((key) => (Array.isArray(state[key]) ? state[key] : []).map((item) => item.personId)),
+    ...['oneRepMax', 'healthBaseline'].flatMap((key) => Object.keys(state[key] ?? {}))].filter(isUnknown);
+  return [
+    ...(people.some((person) => !person.isArchived) ? [] : ['lidé: chybí aspoň jeden člověk']),
+    ...people.filter((person) => typeof person.name !== 'string' || !person.name).map((person) => `lidé: ${person.id} nemá jméno`),
+    ...[...new Set(unknown)].map((id) => `neznámý člověk ${id}`)];
+}
+
 function checkProgram(program) {
   if (!Array.isArray(program.weeks)) return ['program: chybí weeks'];
   if (!isDay(program.anchorMonday)) return [`program: neplatné datum ${program.anchorMonday}`];
@@ -56,6 +69,7 @@ export function validateState(state) {
     ...missing,
     ...(state.meta?.schemaVersion === SCHEMA_VERSION ? [] : [`neznámá verze ${state.meta?.schemaVersion}`]),
     ...(isObject(state.program) ? checkProgram(state.program) : []),
+    ...(Array.isArray(state.people) ? [...checkUnique(state.people, 'lidé'), ...checkPeople(state.people, state)] : []),
     ...checkUnique(sessions, 'tréninky'),
     ...checkUnique(entries, 'cviky v trénincích'),
     ...checkUnique(sets, 'série'),

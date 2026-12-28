@@ -7,6 +7,7 @@ import { card, iconButton, row, spacer, tabHeader } from '../../ui/components.js
 import { el } from '../../ui/dom.js';
 import { capitalize, longDay, monthName } from '../../ui/format.js';
 import { icon, muscleIcon } from '../../ui/icons.js';
+import { personSwitch } from '../person-switch.js';
 import { openDayDetail } from './day-detail.js';
 import { openProgramEditor } from './program-editor.js';
 
@@ -74,8 +75,8 @@ export function createCalendarView(app) {
 
   return { render() {
     const shown = month ?? app.today();
-    const sessionDays = new Set(app.state().sessions.filter((session) => session.entries.length).map((session) => session.date));
-    return [tabHeader('Kalendář', 'calendar'), programCard(),
+    const sessionDays = new Set(app.personal().sessions.filter((session) => session.entries.length).map((session) => session.date));
+    return [tabHeader('Kalendář', 'calendar'), personSwitch(app), programCard(),
       row(iconButton('left', 'Předchozí měsíc', () => setMonth(shiftMonth(shown, -1))), el('button', { type: 'button', className: 'month-title', title: 'Zpět na dnešek', textContent: capitalize(monthName(shown)), onclick: () => setMonth(null) }),
         iconButton('right', 'Další měsíc', () => setMonth(shiftMonth(shown, 1)))),
       el('div', { className: 'calendar', id: 'calendar-grid' }, WEEKDAY_SHORT.map((label) => el('small', { textContent: label })), monthGrid(shown).map((day) => cell(day, sessionDays))),

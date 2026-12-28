@@ -171,7 +171,8 @@ export function renameReferences(state, renames) {
   return {
     ...state,
     aliases: Object.fromEntries(Object.entries(state.aliases).map(([old, name]) => [old, target(name)])),
-    oneRepMax: Object.fromEntries(Object.entries(state.oneRepMax).map(([name, value]) => [target(name), value])),
+    oneRepMax: Object.fromEntries(Object.entries(state.oneRepMax).map(([personId, maxes]) => (
+      [personId, Object.fromEntries(Object.entries(maxes).map(([name, value]) => [target(name), value]))]))),
   };
 }
 
