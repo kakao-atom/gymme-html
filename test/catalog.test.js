@@ -79,7 +79,7 @@ test('přejmenování v katalogu změní názvy všude', () => {
   const full = {
     ...state,
     aliases: { 'Tlaky na ramena v sedě': name },
-    oneRepMax: { [name]: 50 },
+    oneRepMax: { P1: { [name]: 50 } },
     sessions: [makeSession('2026-12-01', [makeEntry(name, [], combo)])],
     program: { ...state.program, weeks: [{ id: 'W', label: '', focus: '', days: [{ ...restDay(0), exercises: [newExercise({ name, combo })] }] }] },
   };
@@ -90,5 +90,5 @@ test('přejmenování v katalogu změní názvy všude', () => {
   assert.equal(next.sessions[0].entries[0].exerciseName, expected);
   assert.equal(next.program.weeks[0].days[0].exercises[0].name, expected);
   assert.equal(next.aliases['Tlaky na ramena v sedě'], expected);
-  assert.deepEqual(next.oneRepMax, { [expected]: 50 });
+  assert.deepEqual(next.oneRepMax, { P1: { [expected]: 50 } });
 });

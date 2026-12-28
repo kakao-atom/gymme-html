@@ -10,12 +10,13 @@ import { capitalize, longDay } from '../../ui/format.js';
 import { icon, rankBadge } from '../../ui/icons.js';
 import { lineChart } from '../../ui/line-chart.js';
 import { toast } from '../../ui/sheet.js';
+import { personSwitch } from '../person-switch.js';
 import { openImport } from './import-sheet.js';
 
 const MINI_CHART_DAYS = 30;
 
 export function rankCard(app) {
-  const { scoreEvents, sessions, settings } = app.state();
+  const { scoreEvents, sessions, settings } = app.personal();
   const today = app.today();
   const score = currentScore({ events: scoreEvents, sessions, resolver: app.resolver(), today });
   const rank = rankFor(score);
@@ -50,14 +51,17 @@ export function createBodyWidget(app) {
     const isInvalid = Object.keys(form).some((key) => form[key].trim() && !(values[key] > 0));
     if (isInvalid || (values.weight === null && values.waist === null)) return toast('Zadej váhu nebo pas jako číslo.', true);
     form = { weight: '', waist: '' };
-    app.store.update((state) => saveBodyStat(state, values, { day: app.today(), now: app.now() }));
+    app.updatePersonal((state) => saveBodyStat(state, values, { day: app.today(), now: app.now() }));
     return toast('✓ Uloženo');
   };
   const input = (key, label) => field(label, numberInput(`body-${key}`, form[key], (value) => { form = { ...form, [key]: value }; }, { placeholder: '0,0' }));
   return () => {
-    const { bodyStats } = app.state();
+    const { bodyStats } = app.personal();
+    const people = personSwitch(app);
     const today = app.today();
-    if (bodyStats.some((stat) => stat.date === today)) return null;
+    if (bodyStats.some((stat) => stat.date === today)) {
+      return people ? card({ id: 'body-card' }, el('h2', { textContent: 'Tělesné stats' }), people, muted('Dnes už je zapsáno.')) : null;
+    }
     const sorted = bodyStats.toSorted((a, b) => a.date.localeCompare(b.date));
     const last = sorted.at(-1);
     const points = sorted.filter((stat) => stat.weight != null && stat.date >= addDays(today, -MINI_CHART_DAYS))
@@ -65,7 +69,7 @@ export function createBodyWidget(app) {
     const lastText = last && [last.weight != null && `${formatWeight(last.weight)} kg`, last.waist != null && `${formatWeight(last.waist)} cm`, formatDay(last.date)]
       .filter(Boolean).join(' · ');
     return card({ id: 'body-card' },
-      row(el('h2', { textContent: 'Tělesné stats' }), spacer(), button('Import', () => openImport(app), { kind: 'text', iconName: 'download' })),
+      row(el('h2', { textContent: 'Tělesné stats' }), spacer(), button('Import', () => openImport(app), { kind: 'text', iconName: 'download' })), people,
       lastText ? muted(lastText) : null,
       points.length > 1 ? lineChart({ series: [{ name: 'Váha', color: 'var(--accent)', points }], unit: 'kg', height: 70, isMini: true, hasArea: true }) : null,
       el('div', { className: 'two' }, input('weight', 'Váha (kg)'), input('waist', 'Pas (cm)')),

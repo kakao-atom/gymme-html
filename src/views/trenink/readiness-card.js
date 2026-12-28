@@ -75,7 +75,7 @@ const FIELDS = [
 ];
 
 export function openReadinessForm(app) {
-  const saved = readinessOn(app.state(), app.today())?.inputs;
+  const saved = readinessOn(app.personal(), app.today())?.inputs;
   const text = (value) => (value == null ? '' : String(Math.round(value * 100) / 100).replace('.', ','));
   let form = {
     sleepHours: text(saved?.sleepDuration == null ? null : saved.sleepDuration / 3600), restingHR: text(saved?.restingHR),
@@ -90,7 +90,7 @@ export function openReadinessForm(app) {
       sheet.refresh();
       return;
     }
-    app.store.update((state) => saveReadiness(state, { ...values, symptoms }, { day: app.today(), now: app.now() }));
+    app.updatePersonal((state) => saveReadiness(state, { ...values, symptoms }, { day: app.today(), now: app.now() }));
     sheet.close();
   };
   openSheet({ title: 'Jak ses vyspal/a?', render: (sheet) => ({
@@ -103,7 +103,7 @@ export function openReadinessForm(app) {
 }
 
 export function readinessCard(app) {
-  const state = app.state();
+  const state = app.personal();
   const item = readinessOn(state, app.today());
   const isRecent = state.readiness.some((other) => other.date === addDays(app.today(), -1));
   const body = !item ? [muted(isRecent ? 'Zapiš dnešní ráno.' : 'Zapiš spánek a tep a uvidíš, jak jsi na tom.'), button('Zapsat ráno', () => openReadinessForm(app), { kind: 'outline' })]

@@ -4,6 +4,7 @@ import { flatten } from '../src/core/flatten.js';
 
 const set = (over) => ({ id: 's1', reps: 5, weight: 100, tag: 'normal', isImported: false, setType: 'T', targetReps: null, targetWeight: null, restSeconds: null, completedAt: null, source: null, updatedAt: null, durationSeconds: null, ...over });
 const state = {
+  people: [{ id: 'P1', name: 'A' }, { id: 'P2', name: 'B' }],
   meta: { createdAt: '2026-12-28T10:00:00.000Z' },
   sessions: [{
     id: 'w1', date: '2026-12-01', note: '', finishedAt: '2026-12-01T18:00:00.000Z', healthWorkoutSavedBy: null,
@@ -45,6 +46,13 @@ test('dny, tělo a připravenost mají ID s předponou a dvě měření v jednom
   assert.deepEqual(rows.body.map((r) => r.id), ['body-2026-12-01', 'body-2026-12-01-2']);
   assert.equal(rows.days[0].id, 'day-2026-12-03');
   assert.equal(rows.readiness[0].id, 'ready-2026-12-01');
+});
+
+test('dva lidé ve stejném dni mají vlastní řádky a jméno ve sloupci', () => {
+  const stat = (personId) => ({ ...state.bodyStats[0], personId });
+  const { body } = flatten({ ...state, bodyStats: [stat('P1'), stat('P2'), stat('P2')] });
+  assert.deepEqual(body.map((row) => [row.id, row.person]), [['body-2026-12-01', 'A'], ['body-2026-12-01-P2', 'B'], ['body-2026-12-01-P2-2', 'B']]);
+  assert.equal(flatten({ ...state, sessions: [{ ...state.sessions[0], personId: 'P2' }] }).sets[0].person, 'B');
 });
 
 test('spánek se do tabulky zapisuje v hodinách a příznaky jako text', () => {

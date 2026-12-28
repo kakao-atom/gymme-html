@@ -16,7 +16,7 @@ const decimalText = (value) => String(value).replace('.', ',');
 const newRow = (over = {}) => ({
   id: newId(), setType: 'T', tag: 'normal', reps: '', weight: '', duration: '', targetReps: null, targetWeight: null,
   restSeconds: REST_SECONDS, completedAt: null, holdSeconds: null, techniques: [], isWeightOptional: false,
-  isCompletedAtBackfilled: false, ...over,
+  isCompletedAtBackfilled: false, isSkipped: false, ...over,
 });
 
 const newCard = (over) => ({
@@ -137,6 +137,7 @@ export const rowDuration = (row) => (row.holdSeconds != null && wholeNumber(row.
 
 /** Ukládají se jen vyplněné série. U výdrže stačí čas, u vlastní váhy opakování. */
 export function isFilled(row) {
+  if (row.isSkipped) return false;
   const hasReps = wholeNumber(row.reps) > 0;
   if (row.holdSeconds != null) return rowDuration(row) !== null || hasReps;
   return hasReps && (row.isWeightOptional || (parseNumber(row.weight) ?? 0) > 0);
@@ -153,8 +154,9 @@ export function prefillRow(row, placeholders) {
 
 /** Odkliknutí série. Už hotová série se jen opraví (isNew = false); null = není co uložit. */
 export function completeRow(card, rowId, now) {
-  const current = card.sets.find((row) => row.id === rowId);
-  const filled = prefillRow(current, rowPlaceholders(card, current));
+  const active = updateRow(card, rowId, { isSkipped: false });
+  const current = active.sets.find((row) => row.id === rowId);
+  const filled = prefillRow(current, rowPlaceholders(active, current));
   if (!isFilled(filled)) return null;
   const isNew = !current.completedAt;
   const row = isNew ? { ...filled, completedAt: now.toISOString() } : filled;

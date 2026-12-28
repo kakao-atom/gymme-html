@@ -1,17 +1,31 @@
 // Zdroj: Gymme/Views/WorkoutTab/WorkoutView+Actions.swift (startWorkout, completeSet, saveWorkout, endWorkout)
 // Rozpracovaný trénink. Drží se v localStorage, aby přežil znovunačtení stránky.
+import { newId } from '../../core/ids.js';
 import { completeRow, insertCard, isFilled, missingPlanned, moveCard, replaceExercise, updateRow } from '../../domain/active-workout.js';
 import { dayTools } from '../../domain/context.js';
+import { alignCards, hasOpenRows, shownPerson, skipRow } from '../../domain/group-workout.js';
+import { changeAs, deviceOf, personView } from '../../domain/people.js';
 import { finishWorkout, persistCards } from '../../domain/persistence.js';
 import { extendRest } from '../../domain/rest.js';
 import { isFinished, sessionOn } from '../../domain/workout.js';
 
 export const DRAFT_KEY = 'gymme-draft';
 
-function readDraft(local) {
+/*
+ * draft = { day, groupId, people: [id v pořadí], cards: { id: [karta] }, rests: { id: konec pauzy }, editing: { id: bool },
+ *           chosen: { slot: ručně vybraný člověk }, removedIds: [id odebraných cviků] }
+ * Seznamy karet jsou u všech stejně dlouhé a ve stejném pořadí.
+ */
+function readDraft(local, personId) {
   try {
     const draft = JSON.parse(local.getItem(DRAFT_KEY));
-    return draft && Array.isArray(draft.cards) && draft.day ? draft : null;
+    if (!draft?.day) return null;
+    if (Array.isArray(draft.people)) return draft;
+    if (!Array.isArray(draft.cards)) return null;
+    // starší verze: jeden člověk
+    return {
+      day: draft.day, groupId: null, people: [personId], cards: { [personId]: draft.cards.map((card) => ({ ...card, slot: newId() })) },
+      rests: { [personId]: draft.restEndsAt }, editing: { [personId]: draft.isEditing }, chosen: {}, removedIds: [] };
   } catch (error) {
     console.warn('Rozpracovaný trénink nešel načíst', error);
     return null;
@@ -19,7 +33,8 @@ function readDraft(local) {
 }
 
 export function createWorkout({ store, local, now, today }) {
-  let draft = readDraft(local);
+  const owner = () => deviceOf(store.get()).personId ?? store.get().people[0].id;
+  let draft = readDraft(local, owner());
   let listeners = [];
 
   function set(next, { isSilent = false } = {}) {
@@ -33,56 +48,104 @@ export function createWorkout({ store, local, now, today }) {
     if (!isSilent) listeners.forEach((listener) => listener());
   }
   const patch = (change, options) => set({ ...draft, ...change }, options);
-  const tools = (day) => dayTools(store.get(), day, today());
+  const tools = (personId, day) => dayTools(personView(store.get(), personId), day, today());
+  const forPeople = (people, make) => Object.fromEntries(people.map((personId) => [personId, make(personId)]));
+  /** Změní seznam karet každému člověku. */
+  const patchCards = (change, more, options) => patch({ cards: forPeople(draft.people, (personId) => change(draft.cards[personId], personId)), ...more }, options);
   const changeCard = (cardId, change, options) => (
-    patch({ cards: draft.cards.map((card) => (card.id === cardId ? change(card) : card)) }, options));
-  const canFinish = () => Boolean(draft?.cards.some((card) => card.sets.some(isFilled)));
+    patchCards((cards) => cards.map((card) => (card.id === cardId ? change(card) : card)), {}, options));
+  const ownerOf = (cardId) => draft.people.find((personId) => draft.cards[personId].some((card) => card.id === cardId));
+  const hasSets = (personId) => draft.cards[personId].some((card) => card.sets.some(isFilled));
+  const canFinish = () => Boolean(draft?.people.some(hasSets));
+  const lanes = (index) => draft.people.map((personId) => ({ personId, card: draft.cards[personId][index] }));
+  const withoutChoice = (cardId) => {
+    const { slot } = draft.cards[ownerOf(cardId)].find((card) => card.id === cardId);
+    return { ...draft.chosen, [slot]: null };
+  };
 
-  function open(day, cards) {
-    const session = sessionOn(store.get().sessions, day);
-    set({ day, cards, restEndsAt: null, isEditing: Boolean(session && isFinished(session)) });
+  function open(day, people, lists) {
+    const isEditing = (personId) => {
+      const session = sessionOn(personView(store.get(), personId).sessions, day);
+      return Boolean(session && isFinished(session));
+    };
+    set({ day, groupId: people.length > 1 ? newId() : null, people, cards: lists, rests: {}, editing: forPeople(people, isEditing), chosen: {}, removedIds: [] });
   }
+  /** Stejný cvik pro všechny, každý se svou nápovědou a vahami. */
+  const newSlot = (makeCard) => {
+    const slot = newId();
+    return (personId) => ({ ...makeCard(personId), slot });
+  };
+  const saveOptions = () => ({ day: draft.day, now: now(), groupId: draft.groupId, removedIds: draft.removedIds });
 
   return {
     get: () => draft,
+    cards: (personId) => draft.cards[personId],
+    lanes,
+    /** Čí série ukazuje karta s daným pořadím. */
+    shown: (index) => shownPerson(lanes(index), draft.chosen[draft.cards[draft.people[0]][index].slot]),
+    show: (index, personId) => patch({ chosen: { ...draft.chosen, [draft.cards[personId][index].slot]: personId } }),
     canFinish, changeCard,
     subscribe(listener) { listeners = [...listeners, listener]; },
-    start: (day) => open(day, []),
-    resume: (day) => open(day, tools(day).savedCards()),
+    start: (day, people = [owner()]) => open(day, people, forPeople(people, () => [])),
+    resume(day, people = [owner()]) {
+      const saved = forPeople(people, (personId) => tools(personId, day).savedCards());
+      open(day, people, alignCards(saved, people, (personId, card) => tools(personId, day).pickCard(card)));
+    },
     /** Začne podle plánu, nebo do rozpracovaného tréninku doplní chybějící cviky. */
-    startFromPlan(day) {
-      const { plan, planCard } = tools(day);
-      const cards = [...(draft?.cards ?? []), ...missingPlanned(draft?.cards ?? [], plan.exercises).map(planCard)];
-      if (draft) patch({ cards });
-      else open(day, cards);
+    startFromPlan(day, people = draft?.people ?? [owner()]) {
+      const lists = draft?.cards ?? forPeople(people, () => []);
+      const missing = missingPlanned(lists[people[0]], tools(people[0], day).plan.exercises)
+        .map((planned) => newSlot((personId) => tools(personId, day).planCard(planned)));
+      const next = forPeople(people, (personId) => [...lists[personId], ...missing.map((makeCard) => makeCard(personId))]);
+      if (draft) patch({ cards: next });
+      else open(day, people, next);
     },
     /** Zápis z pole; obrazovku nepřekresluje. */
-    edit: (cardId, rowId, change) => changeCard(cardId, (card) => updateRow(card, rowId, change), { isSilent: true }),
+    edit: (cardId, rowId, change) => changeCard(cardId, (card) => updateRow(card, rowId, { ...change, isSkipped: false }), { isSilent: true }),
     /** position: 'start' | 'end' */
-    addExercise: (pick, position = 'end') => patch({ cards: insertCard(draft.cards, tools(draft.day).pickCard(pick), position) }),
-    swapExercise: (cardId, pick) => changeCard(cardId, (card) => replaceExercise(card, pick, tools(draft.day).hintFor(pick))),
-    removeCard: (cardId) => patch({ cards: draft.cards.filter((card) => card.id !== cardId) }),
-    move: (from, to) => patch({ cards: moveCard(draft.cards, from, to) }),
-    /** ✓ u série: hned ji uloží a spustí pauzu. Vrátí false, když není co uložit. */
+    addExercise(pick, position = 'end') {
+      const makeCard = newSlot((personId) => tools(personId, draft.day).pickCard(pick));
+      patchCards((cards, personId) => insertCard(cards, makeCard(personId), position));
+    },
+    swapExercise: (index, pick) => patchCards((cards, personId) => (
+      cards.with(index, replaceExercise(cards[index], pick, tools(personId, draft.day).hintFor(pick))))),
+    removeCard: (index) => patchCards((cards) => cards.toSpliced(index, 1),
+      { removedIds: [...draft.removedIds, ...lanes(index).map(({ card }) => card.id)] }),
+    move: (from, to) => patchCards((cards) => moveCard(cards, from, to)),
+    setOrder: (people) => patch({ people }),
+    /** ✓ u série: hned ji uloží, spustí pauzu a pustí dalšího. Vrátí false, když není co uložit. */
     complete(cardId, rowId) {
-      const done = completeRow(draft.cards.find((card) => card.id === cardId), rowId, now());
+      const personId = ownerOf(cardId);
+      const done = completeRow(draft.cards[personId].find((card) => card.id === cardId), rowId, now());
       if (!done) return false;
-      const cards = draft.cards.map((card) => (card.id === cardId ? done.card : card));
-      const { day } = draft;
-      const hasOpenSets = cards.some((card) => card.sets.some((row) => !row.completedAt));
-      const nextRest = hasOpenSets && done.row.restSeconds > 0 ? now().getTime() + done.row.restSeconds * 1000 : null;
-      patch({ cards, restEndsAt: done.isNew ? nextRest : draft.restEndsAt });
-      store.update((state) => persistCards(state, { day, cards, now: now() }));
+      const cards = draft.cards[personId].map((card) => (card.id === cardId ? done.card : card));
+      const nextRest = cards.some(hasOpenRows) && done.row.restSeconds > 0 ? now().getTime() + done.row.restSeconds * 1000 : null;
+      patch({
+        cards: { ...draft.cards, [personId]: cards }, chosen: withoutChoice(cardId),
+        rests: { ...draft.rests, [personId]: done.isNew ? nextRest : draft.rests[personId] ?? null } });
+      const options = saveOptions();
+      store.update((state) => changeAs(state, personId, (view) => persistCards(view, { ...options, cards })));
       return true;
     },
-    extendRest: () => patch({ restEndsAt: extendRest(draft.restEndsAt, now().getTime()) }),
-    skipRest: () => patch({ restEndsAt: null }),
-    /** Uloží celý trénink. Karty na obrazovce zůstanou, zavírá je až `end`. */
+    /** Vynechá sérii, aby se na člověka nečekalo. */
+    skipSet(cardId) {
+      const chosen = withoutChoice(cardId);
+      patchCards((cards) => cards.map((card) => (card.id === cardId ? skipRow(card) : card)), { chosen });
+    },
+    extendRest: (personId = draft.people[0]) => patch({ rests: { ...draft.rests, [personId]: extendRest(draft.rests[personId], now().getTime()) } }),
+    skipRest: (personId = draft.people[0]) => patch({ rests: { ...draft.rests, [personId]: null } }),
+    /** Uloží trénink všem najednou. Karty na obrazovce zůstanou, zavírá je až `end`. */
     finish() {
       if (!canFinish()) return false;
-      const { day, cards, isEditing } = draft;
-      store.update((state) => finishWorkout(state, { day, today: today(), cards, now: now(), isEditing }));
-      patch({ restEndsAt: null, isEditing: true });
+      const { people, cards, editing, day, groupId } = draft;
+      const options = { ...saveOptions(), today: today() };
+      // kdo nakonec nemá žádnou sérii, tomu po odkliknutém a odebraném zápisu nic nezůstane
+      const dropEmpty = (view) => ({ ...view, sessions: view.sessions.filter((session) => (
+        session.date !== day || session.finishedAt || !groupId || session.groupId !== groupId)) });
+      const save = (personId) => (view) => (
+        hasSets(personId) ? finishWorkout(view, { ...options, cards: cards[personId], isEditing: editing[personId] }) : dropEmpty(view));
+      store.update((state) => people.reduce((next, personId) => changeAs(next, personId, save(personId)), state));
+      patch({ rests: {}, editing: forPeople(people, () => true) });
       return true;
     },
     end: () => set(null),

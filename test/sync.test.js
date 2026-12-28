@@ -42,9 +42,11 @@ test('na neznámou adresu se token vůbec neodešle', async () => {
 });
 
 test('převzatá data z tabulky nechají přihlašovací údaje v tomto prohlížeči', () => {
-  const adopted = adoptRemote(makeState(), { ...options, now: new Date('2026-12-28T12:00:00.000Z') });
+  const current = { ...makeState(), settings: { colorScheme: 'light', sync: {} } };
+  const adopted = adoptRemote(makeState(), current, { ...options, now: new Date('2026-12-28T12:00:00.000Z') });
   assert.equal(adopted.settings.sync.token, 'test-token');
   assert.equal(adopted.settings.sync.enabled, true);
+  assert.equal(adopted.settings.colorScheme, 'light');
   assert.equal(adopted.settings.sync.lastPullAt, '2026-12-28T12:00:00.000Z');
   assert.equal(adopted.meta.updatedAt, makeState().meta.updatedAt);
 });

@@ -9,6 +9,7 @@ import { el } from '../../ui/dom.js';
 import { muscleColor, muscleIcon } from '../../ui/icons.js';
 import { ask, openSheet, toast } from '../../ui/sheet.js';
 import { entryRow } from '../historie/history-view.js';
+import { personSwitch } from '../person-switch.js';
 import { plannedList, planDayHeader } from '../plan-parts.js';
 
 const QUARTER_LIMIT = 5;
@@ -23,7 +24,7 @@ export function openDayDetail(app, day) {
 
   openSheet({ title: formatDay(day), className: 'tall', render: (sheet) => {
     const plan = app.resolver().day(day);
-    const session = sessionOn(app.state().sessions, day);
+    const session = sessionOn(app.personal().sessions, day);
     const setEdit = (next) => {
       edit = next;
       sheet.refresh();
@@ -66,6 +67,6 @@ export function openDayDetail(app, day) {
     const record = session?.entries.length ? card({}, el('h2', { textContent: 'Záznamy z tréninku' }), sortedEntries(session).map((entry) => el('div', {}, entryRow(entry),
       el('small', { textContent: `Objem: ${formatWeight(volumeOf(strengthSets(entry)))} kg` }))))
       : day <= app.today() ? card({}, muted('Žádný záznam tréninku pro tento den', { className: 'center' })) : null;
-    return { body: [planCard, flags, editor, noteCard, record] };
+    return { body: [planCard, flags, editor, noteCard, personSwitch(app), record] };
   } });
 }

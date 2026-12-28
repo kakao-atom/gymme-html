@@ -40,6 +40,8 @@ export function dataSection(app, data) {
     }) }), 'Nahradí všechna data v prohlížeči. Předtím se uloží záloha.'));
 }
 
+const engineError = ({ engine }) => (engine.status().kind === 'error' ? engine.status().text : '');
+
 function openConnect(data) {
   let form = { url: '', token: '' };
   openSheet({ title: 'Připojit tabulku', render: (sheet) => ({
@@ -48,7 +50,9 @@ function openConnect(data) {
       field('Token', textInput('sync-token', form.token, (token) => { form = { ...form, token: token.trim() }; }, { type: 'password' }))],
     footer: button('Připojit', guarded(async () => {
       if (!form.url || !form.token) throw new Error('Vyplň adresu i token.');
-      if (await data.connect(form)) sheet.close();
+      const isDone = await data.connect(form);
+      if (isDone) sheet.close();
+      else if (engineError(data)) throw new Error(engineError(data));
     })) }) });
 }
 
@@ -61,20 +65,20 @@ export function syncSection(app, data) {
   }
   const text = status.kind === 'synced' && status.syncedAt ? `Synchronizováno ${formatTime(status.syncedAt)}` : status.text;
   const secondary = { kind: 'outline', disabled: isRunning };
-  const sendAll = guarded(async () => {
-    if (status.kind === 'paused' && !(await ask('V tabulce jsou novější data z jiného zařízení. Přepsat je zdejšími?', 'Přepsat', { isDanger: true }))) return;
-    if (await engine.run({ isForced: true })) toast('Všechno je v tabulce.');
+  const syncNow = guarded(async () => {
+    if (await engine.syncNow()) toast('Všechno je v tabulce.');
   });
   const rebuild = guarded(async () => {
-    if (!(await ask('Přestavět listy? Obsah tabulky se smaže a zapíše znovu podle dat v tomhle prohlížeči.', 'Přestavět', { isDanger: true }))) return;
+    if (!(await ask('Přestavět listy? Napřed se převezmou změny z ostatních zařízení, pak se všechny listy zapíšou znovu.', 'Přestavět', { isDanger: true }))) return;
     if (await engine.rebuild()) toast('Listy jsou přestavěné.');
   });
   const disconnect = async () => {
     if (await ask('Odpojit tabulku? Adresa a token se z prohlížeče smažou, data v tabulce zůstanou.', 'Odpojit', { isDanger: true })) data.disconnect();
   };
   return card({}, el('h2', { textContent: 'Google tabulka' }),
-    el('p', { className: { error: 'error', paused: 'warning', synced: 'accent' }[status.kind] ?? '', role: 'status', textContent: text }),
-    button('Odeslat vše', sendAll, { disabled: isRunning }), el('div', { className: 'two' },
+    el('p', { className: { error: 'error', synced: 'accent' }[status.kind] ?? '', role: 'status', textContent: text }),
+    status.isOldScript ? el('p', { className: 'warning', textContent: 'Skript v tabulce je starší verze. Dokud ho nevyměníš, zapisuj jen z jednoho zařízení.' }) : null,
+    button('Synchronizovat teď', syncNow, { disabled: isRunning }), el('div', { className: 'two' },
       button('Otestovat', guarded(async () => { await data.ping(); toast('Spojení funguje.'); }), secondary), button('Obnovit z tabulky', guarded(data.restore), secondary)),
     button('Přestavět listy', rebuild, secondary), button('Odpojit tabulku', disconnect, { kind: 'text danger', disabled: isRunning }));
 }

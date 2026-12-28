@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { validateState } from '../src/core/validate.js';
+import { normalizeState, summarize } from '../src/core/state.js';
+import { personView } from '../src/domain/people.js';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const STATE = path('../tools/ios-export/out/gymme-state.json');
@@ -18,7 +19,12 @@ const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const pragueDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' });
 const describeSets = (sets, type) => sets.map((s) => `${s[type]} ${s.weight}×${s.reps}`).sort();
 
-test('převedená záloha projde validací', { skip }, () => assert.deepEqual(validateState(read(STATE)), []));
+test('převedená záloha projde validací', { skip }, () => {
+  const raw = read(STATE);
+  const state = normalizeState(raw);
+  assert.deepEqual(summarize(state), summarize(raw));
+  assert.deepEqual(summarize(personView(state, 'P1')), summarize(raw));
+});
 
 test('tréninky do 1. 12. 2026 odpovídají uložené historii', { skip }, () => {
   const expected = read(HISTORY).sessions.map((s) => ({

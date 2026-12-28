@@ -1,10 +1,11 @@
-// Zdroj: Gymme/Views/WorkoutTab/ExerciseCardView.swift, WorkoutView+Panels.swift (activeWorkoutPanel), RestTimerBanner.swift
+// Zdroj: Gymme/Views/WorkoutTab/ExerciseCardView.swift, WorkoutView+Panels.swift (activeWorkoutPanel)
 import { formatDay } from '../../core/dates.js';
 import {
   addWarmupRow, addWorkingRow, cardEstimate, hasEnteredValues, isCardOfHolds, isFilled, missingPlanned, removeRow, rowPlaceholders, updateRow,
 } from '../../domain/active-workout.js';
+import { closedCount, hasOpenRows } from '../../domain/group-workout.js';
+import { personName } from '../../domain/people.js';
 import { sideLabel } from '../../domain/plan.js';
-import { formatRest, remainingMs, REST_EXTEND_SECONDS, REST_WARNING_SECONDS } from '../../domain/rest.js';
 import { techniqueLabel } from '../../domain/training.js';
 import { SET_TYPES } from '../../domain/workout.js';
 import { button, iconButton, muscleBadge, row as line, spacer } from '../../ui/components.js';
@@ -13,21 +14,20 @@ import { setCountLabel } from '../../ui/format.js';
 import { makeSortable } from '../../ui/gestures.js';
 import { holdToSort, scrollPage } from '../../ui/hold-sort.js';
 import { icon, muscleIcon } from '../../ui/icons.js';
-import { signal, unlockSound } from '../../ui/rest-alarm.js';
+import { unlockSound } from '../../ui/rest-alarm.js';
 import { ask, toast } from '../../ui/sheet.js';
 import { openExercisePicker } from '../exercise-picker.js';
 import { loadHint, planDayHeader } from '../plan-parts.js';
+import { openOrder } from './order-sheet.js';
+import { createRestBar } from './rest-bar.js';
 
 const SAVED_MS = 1500;
-const TICK_MS = 250;
 
 export function createActivePanel(app) {
   const { workout } = app;
   let isReordering = false;
   let isSaved = false;
-  let banner = null;
-  let ticker = null;
-  let signalled = { warning: null, end: null };
+  const restBar = createRestBar(app);
 
   const estimateText = (card) => (cardEstimate(card) > 0 ? `Odh. 1RM: ${cardEstimate(card)} kg` : '');
   const setReordering = (next) => {
@@ -40,7 +40,7 @@ export function createActivePanel(app) {
 
   /** Po psaní se upraví jen barva typu, odhad maxima a tlačítko Uložit. */
   function afterTyping(cardId, rowId) {
-    const card = workout.get().cards.find((item) => item.id === cardId);
+    const card = workout.get().people.flatMap(workout.cards).find((item) => item.id === cardId);
     const isRowFilled = isFilled(card.sets.find((item) => item.id === rowId));
     document.getElementById(`type-${rowId}`)?.classList.toggle('filled', isRowFilled);
     const estimate = document.getElementById(`estimate-${cardId}`);
@@ -78,37 +78,49 @@ export function createActivePanel(app) {
         setInput(card, set, isHold ? 'duration' : 'reps', placeholders.reps),
         iconButton('check', set.completedAt ? 'Uložit opravu série' : 'Uložit sérii', () => complete(card, set), { className: set.completedAt ? 'done' : 'todo', size: 20 }),
         iconButton('close', 'Odebrat sérii', () => workout.changeCard(card.id, (item) => removeRow(item, set.id)), { className: 'quiet', size: 14 })),
+      set.isSkipped ? el('small', { className: 'note', textContent: 'Vynecháno' }) : null,
       set.techniques.length ? el('small', { className: 'note', textContent: set.techniques.map(techniqueLabel).join(' · ') }) : null);
   }
 
   // --- Karta cviku ---
 
-  async function swap(card) {
-    if (hasEnteredValues(card) && !(await ask('Vyměnit cvik? Zadané hodnoty se smažou.', 'Vyměnit', { isDanger: true }))) return;
+  const isGroup = () => workout.get().people.length > 1;
+
+  async function swap(card, index) {
+    if (workout.lanes(index).some((lane) => hasEnteredValues(lane.card)) && !(await ask('Vyměnit cvik? Zadané hodnoty se smažou.', 'Vyměnit', { isDanger: true }))) return;
     openExercisePicker(app, { title: 'Vyměnit cvik', categoryID: card.combo?.categoryID ?? null, excludedNames: [card.name],
-      onPick: (pick) => workout.swapExercise(card.id, pick) });
+      onPick: (pick) => workout.swapExercise(index, pick) });
   }
 
-  function exerciseCard(card) {
+  /** Lidé v pořadí cvičení; zvýrazněný je ten, čí série jsou vidět. */
+  const turnTabs = (index, shown) => el('div', { className: 'turns', role: 'group', 'aria-label': 'Kdo je na řadě' }, workout.lanes(index).map(({ personId, card }, order) => (
+    el('button', { type: 'button', 'aria-pressed': String(personId === shown), 'data-key': `turn-${card.slot}-${personId}`, onclick: () => workout.show(index, personId) },
+      el('span', { textContent: `${order + 1} ${personName(app.state(), personId)}` }), el('small', { textContent: `${closedCount(card)}/${card.sets.length}` })))));
+
+  function exerciseCard(_, index) {
+    const shown = workout.shown(index);
+    const { card } = workout.lanes(index).find(({ personId }) => personId === shown);
     const header = el('header', { className: 'exercise-header' }, muscleIcon(card.muscleGroup),
       el('div', { className: 'grow' }, el('h3', { textContent: card.name }),
         el('div', { className: 'badges' }, muscleBadge(card.muscleGroup), card.supersetID ? el('small', { className: 'accent strong', textContent: 'Supersérie' }) : null)),
-      iconButton('swap', 'Vyměnit cvik', () => swap(card)), iconButton('close', 'Odebrat cvik', () => workout.removeCard(card.id)));
+      iconButton('swap', 'Vyměnit cvik', () => swap(card, index)), iconButton('close', 'Odebrat cvik', () => workout.removeCard(index)));
     const repsLabel = isCardOfHolds(card) ? 'Čas (s)' : card.perSide ? `Opak./${sideLabel(card.muscleGroup)}` : 'Opak.';
-    return el('section', { id: `card-${card.id}`, className: 'card exercise', 'aria-label': card.name }, header, loadHint(card.hint, card.note),
+    return el('section', { id: `card-${card.slot}`, className: 'card exercise', 'aria-label': card.name }, header,
+      isGroup() ? turnTabs(index, shown) : null, loadHint(card.hint, card.note),
       el('div', { className: 'set-row set-head', 'aria-hidden': 'true' }, ['Typ', 'Váha (kg)', repsLabel, '', ''].map((textContent) => el('small', { textContent }))),
       card.sets.map((set) => setRow(card, set)),
       el('small', { id: `estimate-${card.id}`, className: 'estimate', textContent: estimateText(card) }),
       el('div', { className: 'add-row' },
         button('Rozehřátí', () => workout.changeCard(card.id, addWarmupRow), { kind: 'text warmup', iconName: 'plus' }),
-        button('Série', () => workout.changeCard(card.id, addWorkingRow), { kind: 'text', iconName: 'plus' })));
+        button('Série', () => workout.changeCard(card.id, addWorkingRow), { kind: 'text', iconName: 'plus' }),
+        isGroup() && hasOpenRows(card) ? button('Vynechat', () => workout.skipSet(card.id), { kind: 'text quiet' }) : null));
   }
 
   /** Karta puštěná po přetažení zůstane na obrazovce tam, kde byla pod prstem. */
   function drop(cards, { from, to, top }) {
     if (to !== from) workout.move(from, to);
     queueMicrotask(() => {
-      const node = document.getElementById(`card-${cards[from].id}`);
+      const node = document.getElementById(`card-${cards[from].slot}`);
       if (node) scrollPage(node.getBoundingClientRect().top - top);
     });
   }
@@ -123,7 +135,7 @@ export function createActivePanel(app) {
 
   async function cancel() {
     const question = 'Zrušit trénink? Neuložené hodnoty se ztratí, uložené série zůstanou.';
-    const needsAsk = workout.get().cards.some(hasEnteredValues);
+    const needsAsk = workout.get().people.flatMap(workout.cards).some(hasEnteredValues);
     if (needsAsk && !(await ask(question, 'Zrušit trénink', { cancelLabel: 'Pokračovat', isDanger: true }))) return;
     isReordering = false;
     workout.end();
@@ -134,7 +146,7 @@ export function createActivePanel(app) {
       plan.isPlannedTraining && plan.primaryMuscle ? muscleIcon(plan.primaryMuscle, 24) : null,
       el('div', {}, plan.isPlannedTraining ? planDayHeader(plan, { isCompact: true }) : el('h2', { className: 'accent', textContent: 'Vlastní trénink' }),
         el('small', { textContent: formatDay(day) })),
-      spacer(), canReorder ? iconButton('grip', 'Seřadit cviky', () => setReordering(!isReordering)) : null, button('Zrušit', cancel, { kind: 'text quiet' })));
+      spacer(), isGroup() ? button('Pořadí', () => openOrder(app), { kind: 'text' }) : null, canReorder ? iconButton('grip', 'Seřadit cviky', () => setReordering(!isReordering)) : null, button('Zrušit', cancel, { kind: 'text quiet' })));
   }
 
   function reorderList(cards) {
@@ -151,39 +163,7 @@ export function createActivePanel(app) {
     title: label, excludedNames: cards.map((card) => card.name), onPick: (pick) => workout.addExercise(pick, position) }) },
   icon('search', 18), el('span', { textContent: label }), spacer(), icon('plus', 18));
 
-  // --- Pauza a uložení ---
-
-  function tick() {
-    const endsAt = workout.get()?.restEndsAt;
-    if (!endsAt || !banner?.isConnected) {
-      clearInterval(ticker);
-      ticker = null;
-      return;
-    }
-    const left = remainingMs(endsAt, Date.now());
-    banner.classList.toggle('over', left === 0);
-    banner.querySelector('.rest-time').textContent = left ? formatRest(left) : 'Jdeme na další sérii';
-    banner.querySelector('.rest-label').textContent = left ? 'Pauza' : 'Pauza skončila';
-    banner.querySelector('.rest-skip').textContent = left ? 'Přeskočit' : 'Zavřít';
-    const kind = left === 0 ? 'end' : left <= REST_WARNING_SECONDS * 1000 ? 'warning' : null;
-    if (kind && signalled[kind] !== endsAt) {
-      signalled = { ...signalled, [kind]: endsAt };
-      signal(kind);
-    }
-  }
-
-  function restBanner(endsAt) {
-    if (!endsAt) return null;
-    // Pauza doběhlá ještě před načtením stránky už nepípá.
-    if (!ticker && endsAt <= Date.now()) signalled = { warning: endsAt, end: endsAt };
-    banner = el('div', { className: 'rest-banner', role: 'timer' }, icon('timer', 24),
-      el('div', { className: 'grow' }, el('small', { className: 'rest-label' }), el('strong', { className: 'rest-time' })),
-      button(`+${REST_EXTEND_SECONDS} s`, () => workout.extendRest(), { kind: 'secondary small' }),
-      button('Přeskočit', () => workout.skipRest(), { kind: 'secondary small rest-skip' }));
-    ticker ??= setInterval(tick, TICK_MS);
-    queueMicrotask(tick);
-    return banner;
-  }
+  // --- Uložení ---
 
   function finish() {
     if (isSaved || !workout.finish()) return;
@@ -202,7 +182,8 @@ export function createActivePanel(app) {
 
   return {
     render(tools) {
-      const { cards, day } = workout.get();
+      const { people, day } = workout.get();
+      const cards = workout.cards(people[0]);
       const top = header(tools.plan, day, cards.length > 1);
       const missing = missingPlanned(cards, tools.plan.exercises).length
         ? button('Doplnit cviky z plánu', () => workout.startFromPlan(day), { kind: 'outline', iconName: 'download' }) : null;
@@ -211,6 +192,6 @@ export function createActivePanel(app) {
       return [top, addExercise(cards, 'Přidat cvik nahoru', 'start'), exerciseList(cards), missing,
         addExercise(cards, 'Přidat cvik dolů', 'end'), saveButton()];
     },
-    footer: () => restBanner(workout.get().restEndsAt),
+    footer: restBar,
   };
 }

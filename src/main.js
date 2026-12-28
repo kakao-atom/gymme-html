@@ -13,6 +13,7 @@ import { toast } from './ui/sheet.js';
 import { createChartsView } from './views/grafy/charts-view.js';
 import { createHistoryView } from './views/historie/history-view.js';
 import { createCalendarView } from './views/kalendar/calendar-view.js';
+import { openDeviceOwner } from './views/nastaveni/people-section.js';
 import { openSettings, refreshSyncSection } from './views/nastaveni/settings-sheet.js';
 import { openOnboarding } from './views/onboarding/onboarding.js';
 import { createTrainingView } from './views/trenink/training-view.js';
@@ -29,12 +30,17 @@ const autosave = createAutosave({ store, storage, onStatus: ({ db: isInDb, mirro
 const now = () => new Date();
 const workout = createWorkout({ store, local: window.localStorage, now, today: () => dayOf(now()) });
 const actions = createDataActions({ store, storage, autosave, workout });
-const engine = createSyncEngine({ store, db, onRemote: actions.onRemote });
+const engine = createSyncEngine({ store, db, persist: autosave.flush, backup: actions.backup });
 
 let isPersistent = false;
 const data = {
   ...actions, engine,
-  connect: (connection) => actions.connect(engine, connection),
+  async connect(connection) {
+    const isDone = await actions.connect(engine, connection);
+    if (isDone) openDeviceOwner(app);
+    return isDone;
+  },
+  importFile: (file) => actions.importFile(file, engine),
   restore: () => actions.restore(engine),
   storageText: () => (isPersistent ? 'Uloženo v prohlížeči, úložiště je trvalé.' : 'Uloženo v prohlížeči. Prohlížeč může data při nedostatku místa smazat, měj zapnutou tabulku nebo občas ulož export.'),
   startOnboarding,

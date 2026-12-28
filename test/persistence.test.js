@@ -44,10 +44,11 @@ test('u starší série se dopočtený čas nezapíše', () => {
 
 test('smazaná karta zmizí, ostatní dny zůstanou', () => {
   const other = history('2026-12-20', 'A', [['T', 80, 5]]);
-  const first = persistCards(state({ sessions: [other] }), { day: DAY, now: NOW, cards: [card('A', '80', '5'), card('B', '50', '5')] });
+  const before = state({ sessions: [other] });
+  const first = persistCards(before, { day: DAY, now: NOW, cards: [card('A', '80', '5'), card('B', '50', '5')] });
   const next = persistCards(first, { day: DAY, now: LATER, cards: [reopen(first.sessions[1].entries[1])] });
   assert.deepEqual(next.sessions[1].entries.map((e) => e.exerciseName), ['B']);
-  assert.equal(next.sessions[0], other);
+  assert.equal(next.sessions[0], before.sessions[0]);
 });
 
 test('dokončení přidá body a rekord', () => {

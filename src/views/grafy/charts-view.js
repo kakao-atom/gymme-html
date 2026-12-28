@@ -7,6 +7,7 @@ import { fixed1 } from '../../domain/format.js';
 import { card, chip, muted, segmented, tabHeader } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { lineChart } from '../../ui/line-chart.js';
+import { personSwitch } from '../person-switch.js';
 
 export const PANELS = [['lifts', 'Výkony'], ['body', 'Tělo']];
 const NO_FILTER = { categoryKey: null, subgroupID: null, modifierID: null, exercise: null };
@@ -51,7 +52,7 @@ export function createChartsView(app) {
   }
 
   function liftsPanel() {
-    const { sessions, catalog } = app.state();
+    const { sessions, catalog } = app.personal();
     const categories = categoriesWithData(sessions, catalog);
     if (!categories.length) return muted('Zatím žádné tréninky.', { className: 'center' });
     const range = { mode, days, today: app.today() };
@@ -71,7 +72,7 @@ export function createChartsView(app) {
   }
 
   function bodyCard(name, key, unit, color) {
-    const points = bodySeries(app.state().bodyStats, key, { days, today: app.today() });
+    const points = bodySeries(app.personal().bodyStats, key, { days, today: app.today() });
     const trend = trendOf(points);
     const text = (value) => `${fixed1(value).replace('.', ',')} ${unit}`;
     const hasChange = points.length > 1;
@@ -80,7 +81,7 @@ export function createChartsView(app) {
     lineChart({ series: [{ name, color, points }], unit, height: 180, hasArea: true }));
   }
 
-  return { render: () => [tabHeader('Grafy', 'chart'), segmented('Panel', PANELS, app.panel, app.setPanel),
+  return { render: () => [tabHeader('Grafy', 'chart'), personSwitch(app), segmented('Panel', PANELS, app.panel, app.setPanel),
     segmented('Rozsah', RANGES, days, (next) => {
       days = next;
       app.render();

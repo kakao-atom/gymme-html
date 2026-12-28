@@ -80,15 +80,18 @@ export function createStorage({ db, local, now = () => new Date() }) {
   };
 }
 
-/** Ukládá změny s krátkým zpožděním; `flush` uloží hned (skrytí nebo zavření stránky). */
+/** Ukládá změny s krátkým zpožděním; `flush` uloží hned (skrytí nebo zavření stránky) a vrátí, co se povedlo. */
 export function createAutosave({ store, storage, onStatus = () => {} }) {
   let timer = null;
-  let saving = Promise.resolve();
+  let saving = Promise.resolve(null);
   const saveNow = () => {
     clearTimeout(timer);
     timer = null;
     const result = storage.save(store.get());
-    saving = Promise.all([saving, result]).then(([, status]) => onStatus(status));
+    saving = Promise.all([saving, result]).then(([, status]) => {
+      onStatus(status);
+      return status;
+    });
   };
   store.subscribe(() => {
     clearTimeout(timer);

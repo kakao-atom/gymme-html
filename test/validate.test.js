@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import { validateState } from '../src/core/validate.js';
 
 const valid = () => ({
-  meta: { schemaVersion: 1, createdAt: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-28T10:00:00.000Z' },
+  meta: { schemaVersion: 2, createdAt: '2026-12-28T10:00:00.000Z', updatedAt: '2026-12-28T10:00:00.000Z' },
+  people: [{ id: 'P1', name: 'Já', color: 1, isArchived: false }],
   settings: {}, catalog: { categories: [], subgroups: [], modifiers: [] }, exercises: [], aliases: {},
   program: { anchorMonday: '2026-10-26', weeks: [] }, dayOverrides: [],
-  sessions: [{ id: 'w1', date: '2026-12-01', entries: [{ id: 'e1', exerciseName: 'Dřepy', sets: [{ id: 's1', reps: 5, weight: 100, setType: 'T' }] }] }],
-  bodyStats: [], scoreEvents: [], readiness: [], healthBaseline: null, oneRepMax: {}, flags: {},
+  sessions: [{ id: 'w1', personId: 'P1', date: '2026-12-01', entries: [{ id: 'e1', exerciseName: 'Dřepy', sets: [{ id: 's1', reps: 5, weight: 100, setType: 'T' }] }] }],
+  bodyStats: [], scoreEvents: [], readiness: [], healthBaseline: {}, oneRepMax: {}, flags: {},
 });
 
 test('platný stav nemá chyby', () => assert.deepEqual(validateState(valid()), []));

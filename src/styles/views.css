@@ -143,3 +143,31 @@ input.short { width: 5.5rem; text-align: right; }
 .steps { display: flex; align-items: center; gap: .3rem; }
 .steps i { width: 5px; height: 5px; border-radius: 50%; background: var(--field-border); }
 .steps .active { width: 8px; height: 8px; background: var(--accent); }
+
+/* Víc lidí */
+.person-dot { flex: none; display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; background: var(--person); }
+.people .chip { display: inline-flex; align-items: center; gap: .4rem; }
+.people .chip[aria-pressed="true"] { color: var(--text); border-color: var(--text-muted); }
+.pick-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; }
+.pick-people button { display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .4rem .7rem; border: 1px solid var(--field-border); border-radius: .75rem; background: none; text-align: left; font-weight: 500; }
+.pick-people [aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+.pick-people .order { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid var(--field-border); border-radius: 50%; font-size: .8rem; }
+.pick-people [aria-pressed="true"] .order { border-color: transparent; background: var(--gymme-green); color: #111; }
+.turns { display: flex; gap: .35rem; }
+.turns button { flex: 1; min-width: 0; display: grid; justify-items: center; min-height: 2.75rem; padding: .25rem .3rem; border: 1px solid var(--border); border-radius: .6rem; background: none; font-size: .85rem; line-height: 1.25; }
+.turns button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turns [aria-pressed="true"] { background: var(--gymme-green); border-color: transparent; color: #111; font-weight: 700; }
+.turns [aria-pressed="true"] small { color: #111; }
+.rest-group { display: grid; padding: .4rem; }
+.rest-group > .row { padding: .2rem .4rem; }
+.rest-cells { display: flex; gap: .35rem; }
+.rest-cell { flex: 1; min-width: 0; display: grid; justify-items: center; min-height: 3rem; padding: .3rem; border: 0; border-radius: .6rem; background: var(--bg); line-height: 1.2; }
+.rest-cell small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rest-cell .rest-time { font-size: 1.1rem; }
+.rest-cell.over { background: var(--gymme-green); color: #111; }
+.rest-cell.over small { color: #111; }
+.rest-cell.idle { opacity: .6; }
+.color-pick { width: 2.75rem; height: 2.75rem; border: 3px solid var(--card); border-radius: 50%; background: var(--person); }
+.color-pick[aria-pressed="true"] { outline: 2px solid var(--text); }
+.pick-people small { display: block; }
+.pick-people .grow { min-width: 0; overflow-wrap: anywhere; }

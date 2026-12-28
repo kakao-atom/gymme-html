@@ -20,4 +20,13 @@ Výstup je jediný soubor `dist/gymme.html`, který funguje i offline. Každý p
 2. V Nastavení → Google tabulka vlož adresu webové aplikace Apps Script (kód je v `apps-script/`) a svůj token. Oboje zůstane jen v prohlížeči.
 3. Historie se načte z tabulky a další změny se do ní samy odesílají.
 
+### Víc lidí
+
+- V Nastavení → Lidé se přidají ostatní a určí se, komu zařízení patří. Na společném tabletu není předvybraný nikdo, před tréninkem se zaklikne, kdo cvičí a v jakém pořadí.
+- Každý může zapisovat i na svém telefonu: připojí stejnou tabulku stejnou adresou a tokenem. Změny ze všech zařízení se spojí. Kdo má token, vidí a může měnit data všech.
+
+### Nová verze skriptu
+
+Když Nastavení → Google tabulka hlásí starší skript: na [script.google.com](https://script.google.com) otevři projekt skriptu (když vznikl přímo z tabulky, je v ní pod Rozšíření → Apps Script), nahraď celý kód obsahem `apps-script/Code.gs` a ulož. Pak Nasadit → Spravovat nasazení → tužka → Verze: Nová verze → Nasadit. Adresa i token zůstanou stejné.
+
 Zálohu jde kdykoli uložit v Nastavení → Data.

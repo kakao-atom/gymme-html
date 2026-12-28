@@ -1,6 +1,7 @@
 // Zdroj: Gymme/Views/ContentView.swift
 // Kostra appky: čtyři záložky, ozubené kolo a spodní lišta. Obrazovky dostanou `app` a vrací prvky k zobrazení.
 import { dayOf } from './core/dates.js';
+import { changeAs, deviceOf, personView, viewedPersonId } from './domain/people.js';
 import { createResolver } from './domain/plan.js';
 import { el, replaceContent } from './ui/dom.js';
 import { onSwipe } from './ui/gestures.js';
@@ -22,6 +23,8 @@ function applyTheme(colorScheme) {
 export function createApp({ root, store, workout, views, openSettings, now = () => new Date() }) {
   let tab = TABS[0].key;
   let cached = {};
+  let viewed = {};
+  let chosenPerson = null; // přepnutí na někoho jiného platí do zavření appky
   const content = el('main', { className: 'content' });
   const footer = el('div', { className: 'footer' });
   const tabBar = el('nav', { className: 'tab-bar', 'aria-label': 'Záložky' });
@@ -40,6 +43,22 @@ export function createApp({ root, store, workout, views, openSettings, now = () 
       }
       return cached.resolver;
     },
+    /** Čí data obrazovky ukazují. */
+    person: () => viewedPersonId(store.get(), chosenPerson),
+    setPerson(personId) {
+      chosenPerson = personId;
+      const { settings } = store.get();
+      // společné zařízení si vybraného pamatuje; není to změna dat, takže se nikam neodesílá
+      if (deviceOf(store.get()).isShared) store.replace({ ...store.get(), settings: { ...settings, device: { ...settings.device, viewId: personId } } });
+      else app.render();
+    },
+    /** Stav z pohledu zobrazeného člověka. */
+    personal() {
+      const [state, personId] = [store.get(), app.person()];
+      if (viewed.state !== state || viewed.personId !== personId) viewed = { state, personId, view: personView(state, personId) };
+      return viewed.view;
+    },
+    updatePersonal: (change) => store.update((state) => changeAs(state, app.person(), change)),
     setTab(next) {
       if (next === tab) return;
       tab = next;

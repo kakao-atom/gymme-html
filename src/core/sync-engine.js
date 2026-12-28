@@ -1,90 +1,144 @@
-// Průběžná synchronizace s Google tabulkou. Prohlížeč je hlavní, tabulka je čitelná kopie a záloha.
+// Průběžná synchronizace s Google tabulkou, kterou může sdílet víc zařízení.
+// Každé si pamatuje poslední společnou verzi. Když ji tabulka mezitím změnila, změny se sloučí a teprve pak odešlou.
 import { flatten } from './flatten.js';
-import { callBackend, isNewer, pullState, stripSecrets } from './sync.js';
-import { applyOps, buildIndex, chunk, diffRows, limitBytes } from './sync-index.js';
+import { connectStates, mergeStates } from './merge.js';
+import { callBackend, isNewer, pullChanges, stripSecrets } from './sync.js';
+import { buildIndex, chunk, diffRows } from './sync-index.js';
 
-const ROWS_DELAY_MS = 5000;
-const STATE_INTERVAL_MS = 10 * 60_000;
-const RECHECK_MS = 5 * 60_000;
+const CHANGE_DELAY_MS = 5000;
+const PUSH_INTERVAL_MS = 3 * 60_000;
+const RECHECK_MS = 60_000;
 const MAX_OPS = 200;
-const MAX_KEEPALIVE_BYTES = 60_000; // prohlížeč dovolí 64 kB i s obálkou
+const REBUILD_OPS = 1000; // víc změn je rychlejší zapsat jako celé listy
+const MAX_ATTEMPTS = 3;
+const API_SHARED = 2;
 const RECORD_KEY = 'sync';
-// remoteAt = verze celého stavu, kterou tabulka má; attemptAt = verze, u které nepřišla odpověď
-const EMPTY_RECORD = { index: {}, remoteAt: null, attemptAt: null, statePushedAt: null, syncedAt: null };
+/*
+ * base = poslední společná verze; attempt = odeslaná verze, u které nepřišla odpověď;
+ * hasPeople = listy už mají sloupec s člověkem; legacy = verze, které znala appka před slučováním
+ */
+const EMPTY_RECORD = { base: null, attempt: null, pushedAt: null, syncedAt: null, api: null, hasPeople: false, legacy: [] };
 
 const finishedCount = (state) => state.sessions.filter((session) => session.finishedAt).length;
 const rowsOnly = (ops) => ops.map(({ table, row }) => ({ table, row }));
+const versionOf = (state) => state?.meta.updatedAt ?? null;
 
-/** onRemote(stav) se zeptá na data z jiného zařízení a vrátí true, když je převzal do `store`. */
+function readRecord(saved) {
+  if (!saved) return EMPTY_RECORD;
+  if ('index' in saved) return { ...EMPTY_RECORD, syncedAt: saved.syncedAt ?? null, legacy: [saved.remoteAt, saved.attemptAt].filter(Boolean) };
+  return { ...EMPTY_RECORD, ...saved };
+}
+
+/**
+ * persist() uloží `store` do prohlížeče; volá se vždy dřív, než se zapíše společná verze. Jinak by po pádu
+ * chybějící záznam vypadal jako smazaný. backup(stav) uloží zálohu před prvním spojením dat.
+ */
 export function createSyncEngine({
-  store, db, onRemote, fetch = globalThis.fetch.bind(globalThis), now = () => new Date(), delay = setTimeout, cancel = clearTimeout }) {
+  store, db, persist = async () => {}, backup = async () => {}, fetch = globalThis.fetch.bind(globalThis),
+  now = () => new Date(), delay = setTimeout, cancel = clearTimeout }) {
   let record = EMPTY_RECORD;
   let running = null;
   let timer = null;
   let error = '';
   let isChecked = false;
   let checkedAt = 0;
-  let isPaused = false;
-  let isStateUrgent = false;
+  let isUrgent = false;
   let finished = finishedCount(store.get());
   let listeners = [];
+  let cachedOps = {};
+  let cachedIndex = {};
 
   const sync = () => store.get().settings.sync;
   const connection = () => ({ url: sync().url, token: sync().token, fetch });
   const notify = () => listeners.forEach((listener) => listener());
-  const pendingOps = () => diffRows(flatten(store.get()), record.index, now().toISOString());
-  const isStateDirty = () => store.get().meta.updatedAt !== null && store.get().meta.updatedAt !== record.remoteAt;
-  const stateWaitMs = () => (record.statePushedAt === null ? 0 : Math.max(0, record.statePushedAt + STATE_INTERVAL_MS - now().getTime()));
+  const isDirty = () => versionOf(store.get()) !== null && versionOf(store.get()) !== versionOf(record.base);
+  const waitMs = () => (record.pushedAt === null ? 0 : Math.max(0, record.pushedAt + PUSH_INTERVAL_MS - now().getTime()));
+  const isShared = () => record.api >= API_SHARED;
 
-  async function saveRecord(next) {
-    record = next;
-    await db.put('state', RECORD_KEY, next).catch((failure) => console.error('Stav synchronizace se neuložil', failure));
+  function indexOfBase() {
+    if (cachedIndex.base !== record.base) cachedIndex = { base: record.base, index: record.base ? buildIndex(flatten(record.base)) : {} };
+    return cachedIndex.index;
   }
-  const adopt = (remote) => saveRecord(remote
-    ? { ...EMPTY_RECORD, index: buildIndex(flatten(remote)), remoteAt: remote.meta.updatedAt, syncedAt: now().toISOString() } : EMPTY_RECORD);
+  function pendingOps() {
+    const state = store.get();
+    if (cachedOps.state !== state || cachedOps.base !== record.base) {
+      cachedOps = { state, base: record.base, ops: diffRows(flatten(state), indexOfBase(), now().toISOString()) };
+    }
+    return cachedOps.ops;
+  }
+
+  async function saveRecord(patch) {
+    record = { ...record, ...patch };
+    await db.put('state', RECORD_KEY, record).catch((failure) => console.error('Stav synchronizace se neuložil', failure));
+  }
+  /** Společná verze se smí zapsat, až je zdejší stav bezpečně uložený. */
+  async function saveBase(base, patch = {}) {
+    await persist();
+    await saveRecord({ base, attempt: null, legacy: [], syncedAt: now().toISOString(), ...patch });
+  }
 
   function schedule(ms) {
     cancel(timer);
     timer = delay(() => run(), ms);
   }
 
-  /** Dřív než se cokoli odešle: nezměnil mezitím tabulku někdo jiný? */
-  async function check() {
-    const remote = await pullState(connection());
-    const isKnown = !remote || (record.remoteAt === null ? !isNewer(remote, store.get()) : [record.remoteAt, record.attemptAt].includes(remote.meta.updatedAt));
-    if (!isKnown) {
-      if (await onRemote(remote)) await adopt(remote);
-      else isPaused = true;
-    } else if (remote && record.remoteAt === null) {
-      await adopt(remote); // první spojení nebo ztracený záznam: v listech je to, co ve stavu tabulky
-    } else if (remote) {
-      await saveRecord({ ...record, remoteAt: remote.meta.updatedAt });
+  /** Spojí stav z tabulky se zdejším. Mezi přečtením a zápisem `store` se nesmí nic čekat. */
+  async function reconcile(remote) {
+    const version = versionOf(remote);
+    const isOwn = version === versionOf(store.get()) || record.legacy.includes(version);
+    const base = version === versionOf(record.attempt) ? record.attempt : record.base;
+    if (!isOwn && version !== versionOf(base)) {
+      if (!base) await backup(store.get());
+      const local = store.get();
+      store.replace(base ? mergeStates(base, local, remote, now()) : connectStates(local, remote, now()));
     }
+    await saveBase(stripSecrets(remote));
+  }
+
+  async function check() {
+    const { api, isUnchanged, state } = await pullChanges(connection(), versionOf(record.base));
+    if (api !== record.api) await saveRecord({ api });
+    if (state) await reconcile(state);
+    else if (!isUnchanged) await saveRecord({ base: null, attempt: null }); // prázdná tabulka
     isChecked = true;
     checkedAt = now().getTime();
   }
 
-  async function push(isForced) {
-    if (isForced) {
-      isPaused = false;
-      isChecked = true;
-    }
-    if (!isChecked) await check();
-    if (isPaused) return;
-    const state = store.get();
+  async function send(isRebuild) {
+    const state = stripSecrets(store.get());
     const ops = pendingOps();
-    const isSendingState = isStateDirty() && (isForced || isStateUrgent || stateWaitMs() === 0);
-    const batches = ops.length || !isSendingState ? chunk(ops, MAX_OPS) : [[]];
+    const base = versionOf(record.base);
+    await saveRecord({ attempt: state });
+    if (isRebuild || !record.base || ops.length > REBUILD_OPS || (isShared() && !record.hasPeople)) {
+      await callBackend(connection(), { action: 'rebuild', base, tables: flatten(state), state });
+      await saveBase(state, { pushedAt: now().getTime(), hasPeople: isShared() });
+      return;
+    }
+    const batches = ops.length ? chunk(ops, MAX_OPS) : [[]];
     for (const [order, batch] of batches.entries()) {
-      const hasState = isSendingState && order === batches.length - 1;
-      const { updatedAt } = state.meta;
-      if (hasState) await saveRecord({ ...record, attemptAt: updatedAt });
-      await callBackend(connection(), { action: 'push', ops: rowsOnly(batch), ...(hasState ? { state: stripSecrets(state) } : {}) });
-      await saveRecord({
-        ...record, index: applyOps(record.index, batch), syncedAt: now().toISOString(),
-        ...(hasState ? { remoteAt: updatedAt, statePushedAt: now().getTime() } : {}) });
-      if (hasState) isStateUrgent = false;
-      notify();
+      const isLast = order === batches.length - 1;
+      await callBackend(connection(), { action: 'push', base, ops: rowsOnly(batch), ...(isLast ? { state } : {}) });
+    }
+    await saveBase(state, { pushedAt: now().getTime() });
+  }
+
+  async function push({ isForced, isRebuild }) {
+    for (let attempt = 1; ; attempt += 1) {
+      const isFresh = !isChecked;
+      if (isFresh) await check();
+      const isDue = isForced || isUrgent || waitMs() === 0;
+      if (!isRebuild && !(isDirty() && isDue)) return;
+      // starý skript souběh nehlídá, proto se před každým zápisem podívat do tabulky
+      if (!isShared() && !isFresh) await check();
+      isUrgent = false;
+      try {
+        await send(isRebuild);
+        return;
+      } catch (failure) {
+        isUrgent = true;
+        isChecked = false; // zápis mohl projít i bez odpovědi
+        if (failure.code !== 'conflict' || attempt === MAX_ATTEMPTS) throw failure;
+      }
     }
   }
 
@@ -103,70 +157,60 @@ export function createSyncEngine({
     const isDone = await running;
     running = null;
     notify();
-    if (isDone && !isPaused) {
-      if (pendingOps().length) schedule(ROWS_DELAY_MS);
-      else if (isStateDirty()) schedule(stateWaitMs());
-    }
+    if (isDone && isDirty()) schedule(Math.max(CHANGE_DELAY_MS, waitMs()));
     return isDone;
   }
-  const run = ({ isForced = false } = {}) => perform(() => push(isForced));
+  const run = ({ isForced = false, isRebuild = false } = {}) => perform(() => push({ isForced, isRebuild }));
 
   store.subscribe((state) => {
     const count = finishedCount(state);
-    if (count > finished) isStateUrgent = true;
+    if (count > finished) isUrgent = true;
     finished = count;
-    if (sync().enabled && !running && !isPaused && (isStateDirty() || pendingOps().length)) schedule(ROWS_DELAY_MS);
+    if (sync().enabled && !running && isDirty()) schedule(isUrgent ? CHANGE_DELAY_MS : Math.max(CHANGE_DELAY_MS, waitMs()));
     notify();
   });
 
   return {
     run,
     async start() {
-      record = { ...EMPTY_RECORD, ...(await db.get('state', RECORD_KEY).catch(() => null)) };
+      record = readRecord(await db.get('state', RECORD_KEY).catch(() => null));
+      // zdejší data starší než společná verze: něco se neuložilo, chybějící záznamy nejsou smazané
+      if (record.base && isNewer(record.base, store.get())) record = { ...record, base: null, attempt: null };
       return run();
     },
-    /** Návrat do appky: po delší době se znovu podívá, jestli tabulku nezměnilo jiné zařízení. */
+    /** Návrat do appky: znovu se podívá, jestli tabulku nezměnilo jiné zařízení. */
     resume() {
       if (now().getTime() - checkedAt > RECHECK_MS) isChecked = false;
       return run();
     },
-    /** Po připojení: tabulka už má to, co v prohlížeči (`remote`), nebo nic (null). */
-    async reset(remote) {
-      await adopt(remote);
-      isChecked = true;
-      isPaused = false;
+    /** Stáhne změny ostatních a hned odešle svoje. */
+    syncNow() {
+      isChecked = false;
+      return run({ isForced: true });
+    },
+    /** Zdejší data se nahradila jinými: společná verze přestává platit. S `remote` je to stav z tabulky. */
+    async reset(remote = null) {
+      while (running) await running;
+      isChecked = false;
       error = '';
-      notify();
+      await persist();
+      await saveRecord({ ...EMPTY_RECORD, api: record.api, hasPeople: record.hasPeople, base: remote && stripSecrets(remote) });
     },
-    /** Smaže listy a zapíše je znovu celé. */
-    rebuild: () => perform(async () => {
-      const state = store.get();
-      const tables = flatten(state);
-      await callBackend(connection(), { action: 'rebuild', tables, state: stripSecrets(state) });
-      isChecked = true;
-      isPaused = false;
-      await saveRecord({ index: buildIndex(tables), remoteAt: state.meta.updatedAt, attemptAt: null, statePushedAt: now().getTime(), syncedAt: now().toISOString() });
-    }),
-    /** Poslední pokus při skrytí stránky. Co se nestihne nebo nevejde, odejde příště. */
+    /** Smaže listy a zapíše je znovu celé, napřed ale převezme změny ostatních. */
+    rebuild() {
+      isChecked = false;
+      return run({ isRebuild: true });
+    },
+    /** Poslední pokus při skrytí stránky. Co se nestihne, odejde příště. */
     async flushOnHide() {
-      if (!sync().enabled || running || !isChecked || isPaused) return;
-      const ops = limitBytes(pendingOps().slice(0, MAX_OPS), MAX_KEEPALIVE_BYTES);
-      if (!ops.length) return;
-      try {
-        await callBackend({ ...connection(), keepalive: true }, { action: 'push', ops: rowsOnly(ops) });
-        await saveRecord({ ...record, index: applyOps(record.index, ops), syncedAt: now().toISOString() });
-        notify();
-      } catch (failure) {
-        console.warn('Změny odejdou až příště', failure);
-      }
+      if (sync().enabled && !running && isChecked && isDirty()) await run({ isForced: true });
     },
-    /** kind: off | running | paused | error | pending | synced */
+    /** kind: off | running | error | pending | synced; isOldScript = skript v tabulce je potřeba vyměnit */
     status() {
       if (!sync().enabled) return { kind: 'off', pending: 0, text: 'Synchronizace je vypnutá.' };
       const pending = pendingOps().length;
-      const result = (kind, text) => ({ kind, pending, text, syncedAt: record.syncedAt });
+      const result = (kind, text) => ({ kind, pending, text, syncedAt: record.syncedAt, isOldScript: record.api !== null && !isShared() });
       if (running) return result('running', 'Synchronizuji…');
-      if (isPaused) return result('paused', 'V tabulce jsou novější data z jiného zařízení. Odesílání stojí.');
       if (error) return result('error', `Chyba: ${error}`);
       return pending ? result('pending', `Čeká změn: ${pending}`) : result('synced', 'Synchronizováno');
     },

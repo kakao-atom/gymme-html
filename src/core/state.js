@@ -1,9 +1,20 @@
 // Tvar stavu appky: prázdný stav, načtení z JSON, migrace mezi verzemi a souhrn.
 import { dayOf, mondayOf } from './dates.js';
+import { DEFAULT_NAME, FIRST_PERSON_ID, newPerson } from '../domain/people.js';
 import { SCHEMA_VERSION, validateState } from './validate.js';
 
-// Migrace podle původní verze: { 1: (state) => stav ve verzi 2 }. Zatím existuje jen verze 1.
-const MIGRATIONS = {};
+/** Verze 2: data po lidech. Celá dosavadní historie patří prvnímu člověku. */
+function addPeople(state) {
+  const own = (items) => (Array.isArray(items) ? items.map((item) => ({ ...item, personId: FIRST_PERSON_ID })) : items);
+  return {
+    ...state, meta: { ...state.meta, schemaVersion: 2 }, people: [newPerson(DEFAULT_NAME, 1, FIRST_PERSON_ID)],
+    sessions: own(state.sessions), bodyStats: own(state.bodyStats), scoreEvents: own(state.scoreEvents), readiness: own(state.readiness),
+    oneRepMax: { [FIRST_PERSON_ID]: state.oneRepMax ?? {} }, healthBaseline: { [FIRST_PERSON_ID]: state.healthBaseline ?? null },
+  };
+}
+
+// Migrace podle původní verze: { 1: (state) => stav ve verzi 2 }.
+const MIGRATIONS = { 1: addPeople };
 
 export const EMPTY_SYNC = {
   enabled: false, url: '', token: '', lastPushAt: null, lastPullAt: null, includeSecretsInExport: false,
@@ -19,10 +30,11 @@ export function createEmptyState(now = new Date()) {
       measurementReminder: { enabled: false, time: '07:30' }, hasSeenOnboarding: false, workoutCount: 0,
       sync: EMPTY_SYNC,
     },
+    people: [newPerson(DEFAULT_NAME)],
     catalog: { categories: [], subgroups: [], modifiers: [] }, exercises: [], aliases: {},
     program: { anchorMonday: mondayOf(dayOf(now)), weeks: [] },
     dayOverrides: [], sessions: [], bodyStats: [], scoreEvents: [], readiness: [],
-    healthBaseline: null, oneRepMax: {}, flags: {},
+    healthBaseline: {}, oneRepMax: {}, flags: {},
   };
 }
 
