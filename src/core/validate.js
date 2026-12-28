@@ -1,5 +1,5 @@
 // Kontrola tvaru stavu appky (schemaVersion 1). Vrací seznam chyb, prázdný seznam = v pořádku.
-const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 1;
 const SET_TYPES = new Set(['R', 'T', 'L', 'D']);
 const ARRAYS = ['exercises', 'dayOverrides', 'sessions', 'bodyStats', 'scoreEvents', 'readiness'];
 const OBJECTS = ['meta', 'settings', 'catalog', 'aliases', 'program', 'oneRepMax', 'flags'];

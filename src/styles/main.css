@@ -4,14 +4,55 @@
   --gymme-bg: #111111;
   --gymme-card: #1a1a1a;
   --gymme-border: #222222;
+  --text: #ffffff;
+  --text-muted: #a0a0a0;
+  --field-border: #767676;
+  --error: #ff7b72;
+  color-scheme: dark;
 }
+
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
   background: var(--gymme-bg);
-  color: var(--gymme-green);
-  font-family: system-ui, sans-serif;
+  color: var(--text);
+  font: 1rem/1.4 system-ui, sans-serif;
 }
+
+main {
+  display: grid;
+  gap: 1rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+}
+main > :empty { display: none; }
+
+h1, h2, p, dl, dd { margin: 0; }
+h1 { color: var(--gymme-green); font-size: 1.5rem; }
+h2 { font-size: 1rem; }
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--gymme-card);
+  border: 1px solid var(--gymme-border);
+  border-radius: 0.75rem;
+}
+.card p, dt, label { color: var(--text-muted); }
+.question { border-color: var(--gymme-green); }
+.question p { color: var(--text); }
+.message.error { color: var(--error); }
+
+dl { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; }
+dd { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+label { display: grid; gap: 0.25rem; }
+/* 1rem: menší písmo by iPhone při psaní přiblížil */
+input, button { width: 100%; min-height: 2.75rem; font: inherit; border-radius: 0.5rem; }
+input { padding: 0.5rem 0.75rem; background: var(--gymme-bg); color: var(--text); border: 1px solid var(--field-border); }
+button { border: 0; background: var(--gymme-green); color: var(--gymme-bg); font-weight: 600; cursor: pointer; }
+button.secondary { background: transparent; color: var(--text); border: 1px solid var(--field-border); }
+:focus-visible { outline: 2px solid var(--gymme-green); outline-offset: 2px; }
