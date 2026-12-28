@@ -60,7 +60,7 @@ test('přidává se jen podle stejné fáze', () => {
 test('doporučení podle připravenosti', () => {
   const sessions = [history('2026-11-23', BENCH, [['T', 90, 5], ['T', 90, 4]], { phase: 'technique' })];
   const set = newSet('T', { reps: '5' });
-  const exercise = planned(BENCH, [set]);
+  const exercise = planned(BENCH, [set, set]);
   const advice = (band, score) => planAdvice(exercise, 'technique', context(sessions, ready(band, score)));
   assert.deepEqual(advice('high', 85), { kind: 'holdFinishReps', weight: 90 });
   assert.deepEqual(advice('medium', 60), { kind: 'hold', weight: 90 });
