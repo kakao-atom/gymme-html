@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env*
+*.local.*
+tools/ios-export/out/
+*.gymme.json
+.DS_Store

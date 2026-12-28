@@ -1,0 +1,15 @@
+{
+  "name": "gymme-html",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gymme html – webová verze Gymme v jednom HTML",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
