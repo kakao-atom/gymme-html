@@ -9,6 +9,7 @@ import { capitalize, plural, setCountLabel, setText, shortDay } from '../../ui/f
 import { muscleIcon } from '../../ui/icons.js';
 import { ask, openSheet, toast } from '../../ui/sheet.js';
 import { personSwitch } from '../person-switch.js';
+import { effortText } from '../rating-parts.js';
 import { PANELS } from '../grafy/charts-view.js';
 
 const PAGE_SIZE = 20;
@@ -25,7 +26,7 @@ export function entryRow(entry) {
   const sets = workingSets(entry);
   const heaviest = Math.max(0, ...sets.map((set) => set.weight));
   return el('div', { className: 'entry' }, row(muscleIcon(entry.muscleGroup, 16), el('strong', { className: 'grow', textContent: entry.exerciseName }), recordOf(entry)),
-    el('small', { textContent: `${setCountLabel(sets.length)}${heaviest > 0 ? ` · ${formatWeight(heaviest)} kg max` : ''}` }), setChips(entry));
+    el('small', { textContent: `${setCountLabel(sets.length)}${heaviest > 0 ? ` · ${formatWeight(heaviest)} kg max` : ''}` }), setChips(entry), entry.effort ? el('small', { textContent: effortText(entry.effort) }) : null);
 }
 
 /** Oprava jednoho měření. Prázdné pole hodnotu smaže. */

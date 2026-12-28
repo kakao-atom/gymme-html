@@ -12,9 +12,9 @@ export function whoseTurn(lanes) {
   return waiting.find(({ card }) => closedCount(card) === fewest)?.personId ?? null;
 }
 
-/** Čí série karta ukazuje: ručně vybraný člověk, jinak ten, kdo je na řadě. */
-export const shownPerson = (lanes, chosen) => (
-  lanes.some(({ personId }) => personId === chosen) ? chosen : whoseTurn(lanes) ?? lanes[0].personId);
+/** Čí série karta ukazuje: ručně vybraný člověk, ten, kdo je na řadě, a po docvičení ten, kdo ještě nehodnotil. */
+export const shownPerson = (lanes, chosen, isWaiting = () => false) => (
+  lanes.some(({ personId }) => personId === chosen) ? chosen : whoseTurn(lanes) ?? (lanes.find(isWaiting) ?? lanes[0]).personId);
 
 /** Vynechá první nehotovou sérii, aby se na člověka nečekalo. */
 export function skipRow(card) {

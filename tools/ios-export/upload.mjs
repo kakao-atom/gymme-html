@@ -49,6 +49,7 @@ export function mergePhone(phone, table) {
     exercises: [...phone.exercises, ...table.exercises.filter((exercise) => !names.has(exercise.name) && !phone.exercises.some((other) => other.id === exercise.id))],
     oneRepMax: { ...phone.oneRepMax, ...otherMaxes }, healthBaseline: { ...phone.healthBaseline, ...otherBaselines },
     ...(table.weightTargets ? { weightTargets: table.weightTargets } : {}),
+    ...(table.exerciseRatings ? { exerciseRatings: table.exerciseRatings } : {}),
     meta: { ...phone.meta, updatedAt: new Date(Math.max(Date.parse(phone.meta.updatedAt), Date.parse(table.meta.updatedAt) + 1)).toISOString() },
   };
 }

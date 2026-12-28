@@ -47,6 +47,22 @@
 .set-input::placeholder { color: var(--text-muted); opacity: .75; }
 .icon-button.todo { border: 1.5px solid var(--field-border); width: 2.5rem; height: 2.5rem; }
 .icon-button.done { background: var(--gymme-green); color: #111; width: 2.5rem; height: 2.5rem; }
+.rating-row { padding-top: .35rem; }
+.rating-note { --type: var(--gymme-green); display: grid; place-items: center; color: var(--text); }
+.stars { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(5, 1fr); }
+.stars button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--field-border); font-size: 1.6rem; line-height: 1; }
+.stars button.on { color: #facc15; }
+.effort-row { display: grid; gap: .3rem; padding: .4rem 0; }
+.efforts { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+.efforts button { min-height: 2.5rem; border: 1.5px solid var(--field-border); border-radius: .4rem; background: none; }
+.efforts button.on { border-color: var(--effort); background: var(--effort); }
+.efforts:has(:nth-child(1)[aria-pressed="true"]) { --effort: #34c759; }
+.efforts:has(:nth-child(2)[aria-pressed="true"]) { --effort: #a3d977; }
+.efforts:has(:nth-child(3)[aria-pressed="true"]) { --effort: #facc15; }
+.efforts:has(:nth-child(4)[aria-pressed="true"]) { --effort: #f97316; }
+.efforts:has(:nth-child(5)[aria-pressed="true"]) { --effort: #ef4444; }
+.rating-badge { min-height: 1.75rem; padding: 0 .5rem; border: 1px solid var(--field-border); border-radius: 1rem; background: none; color: var(--text); font-size: .8rem; }
+.link.rated { display: grid; gap: .15rem; width: 100%; padding: .5rem 0; border-bottom: 1px solid var(--border); }
 .estimate:empty { display: none; }
 .add-row { display: flex; border-top: 1px solid var(--border); }
 .add-row .button { flex: 1; }

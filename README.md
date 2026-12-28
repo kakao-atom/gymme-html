@@ -23,6 +23,8 @@ Výstup je jediný soubor `dist/gymme.html`, který funguje i offline. Každý p
 
 Každá odkliknutá série se hned uloží v prohlížeči a do tří minut (nebo při odchodu z appky) odešle do tabulky. Rozdělaný trénink jde proto dokončit na jiném zařízení přes „Pokračovat v tréninku“, ukládat ho předtím není potřeba. „Pokračovat v tréninku“ je u dnešního tréninku i po uložení. U starších vrátí neodcvičené série „Upravit trénink“ → „Doplnit zbytek z plánu“.
 
+Po poslední sérii jde cvik ohodnotit: hvězdičky (oblíbený nebo špatný, ptá se jen jednou) a náročnost dnešního výkonu. Přehled je v Nastavení → Hodnocení cviků.
+
 Konec pauzy se odpočítává pípáním (3, 2, 1), které nezastaví ani neztiší hudbu z jiné appky. Pípá jen otevřené Gymme: na pozadí by to na iPhonu bez zastavení hudby nešlo.
 
 ### Víc lidí

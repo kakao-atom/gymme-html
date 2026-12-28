@@ -5,6 +5,7 @@ import {
 } from '../../domain/active-workout.js';
 import { closedCount, hasOpenRows } from '../../domain/group-workout.js';
 import { personName } from '../../domain/people.js';
+import { EFFORT_LABELS, isCardDone, ratingOf, showsRating } from '../../domain/ratings.js';
 import { sideLabel } from '../../domain/plan.js';
 import { techniqueLabel } from '../../domain/training.js';
 import { SET_TYPES, weightLabel } from '../../domain/workout.js';
@@ -18,6 +19,7 @@ import { unlockSound } from '../../ui/rest-alarm.js';
 import { ask, toast } from '../../ui/sheet.js';
 import { openExercisePicker } from '../exercise-picker.js';
 import { loadHint, planDayHeader } from '../plan-parts.js';
+import { effortPicker, openRatingNote, starPicker } from '../rating-parts.js';
 import { openOrder } from './order-sheet.js';
 import { createRestBar } from './rest-bar.js';
 
@@ -97,18 +99,36 @@ export function createActivePanel(app) {
     el('button', { type: 'button', 'aria-pressed': String(personId === shown), 'data-key': `turn-${card.slot}-${personId}`, onclick: () => workout.show(index, personId) },
       el('span', { textContent: `${order + 1} ${personName(app.state(), personId)}` }), el('small', { textContent: `${closedCount(card)}/${card.sets.length}` })))));
 
+  /** Oblíbenost cviku, ptá se jen jednou. */
+  function ratingRow(card) {
+    const { stars, note } = workout.rating(card.id);
+    return el('div', { className: 'set-row rating-row' },
+      el('button', { type: 'button', className: `set-type rating-note ${note ? 'filled' : ''}`, 'aria-label': note ? 'Upravit poznámku ke cviku' : 'Přidat poznámku ke cviku',
+        onclick: () => openRatingNote({ name: card.name, note, onSave: (next) => workout.editRating(card.id, { note: next }) }) }, icon('pencil', 18)),
+      starPicker(card.id, stars, (next) => workout.editRating(card.id, { stars: next })),
+      iconButton('check', 'Potvrdit hodnocení cviku', () => workout.confirmRating(card.id), { className: 'todo', size: 20 }));
+  }
+  /** Náročnost dnešního výkonu, po docvičení je vidět pořád. */
+  const effortRow = (card) => el('div', { className: 'effort-row' },
+    line(el('small', { textContent: 'Jak těžké to bylo' }), spacer(), el('small', { className: 'strong', textContent: EFFORT_LABELS[card.effort ?? 0] })),
+    effortPicker(card.id, card.effort, (effort) => workout.setEffort(card.id, effort)));
+
   function exerciseCard(_, index) {
     const shown = workout.shown(index);
     const { card } = workout.lanes(index).find(({ personId }) => personId === shown);
+    const saved = ratingOf(app.state(), shown, card.name);
     const header = el('header', { className: 'exercise-header' }, muscleIcon(card.muscleGroup),
       el('div', { className: 'grow' }, el('h3', { textContent: card.name }),
-        el('div', { className: 'badges' }, muscleBadge(card.muscleGroup), card.supersetID ? el('small', { className: 'accent strong', textContent: 'Supersérie' }) : null)),
+        el('div', { className: 'badges' }, muscleBadge(card.muscleGroup), card.supersetID ? el('small', { className: 'accent strong', textContent: 'Supersérie' }) : null,
+          saved ? el('button', { type: 'button', className: 'rating-badge', 'aria-label': 'Upravit hodnocení cviku', 'aria-expanded': String(Boolean(card.isRatingOpen)),
+            onclick: () => workout.toggleRating(card.id), textContent: `★ ${saved.stars ?? '–'}` }) : null)),
       iconButton('swap', 'Vyměnit cvik', () => swap(card, index)), iconButton('close', 'Odebrat cvik', () => workout.removeCard(index)));
     const repsLabel = isCardOfHolds(card) ? 'Čas (s)' : card.perSide ? `Opak./${sideLabel(card.muscleGroup)}` : 'Opak.';
     return el('section', { id: `card-${card.slot}`, className: 'card exercise', 'aria-label': card.name }, header,
       isGroup() ? turnTabs(index, shown) : null, loadHint(card.hint, card.note),
       el('div', { className: 'set-row set-head', 'aria-hidden': 'true' }, ['Typ', weightLabel(card.name), repsLabel, '', ''].map((textContent) => el('small', { textContent }))),
       card.sets.map((set) => setRow(card, set)),
+      showsRating(card, saved) ? ratingRow(card) : null, isCardDone(card) ? effortRow(card) : null,
       el('small', { id: `estimate-${card.id}`, className: 'estimate', textContent: estimateText(card) }),
       el('div', { className: 'add-row' },
         button('Rozehřátí', () => workout.changeCard(card.id, addWarmupRow), { kind: 'text warmup', iconName: 'plus' }),

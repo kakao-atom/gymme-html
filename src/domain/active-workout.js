@@ -22,7 +22,7 @@ const newRow = (over = {}) => ({
 
 const newCard = (over) => ({
   id: newId(), name: '', muscleGroup: '', combo: null, legacyName: null, legacyMuscleGroup: null, phase: null, note: '',
-  perSide: false, supersetID: null, role: null, hint: null, sets: [newRow()], ...over,
+  perSide: false, supersetID: null, role: null, hint: null, effort: null, sets: [newRow()], ...over,
 });
 
 // --- Doporučení ---
@@ -76,7 +76,7 @@ export function cardFromEntry(entry, { date, hint, note = '' }) {
   }));
   return newCard({
     id: entry.id, name: entry.exerciseName, muscleGroup: entry.muscleGroup, combo: comboOf(entry), note, hint, sets,
-    legacyName: entry.legacyName, legacyMuscleGroup: entry.legacyMuscleGroup, phase: entry.phase,
+    legacyName: entry.legacyName, legacyMuscleGroup: entry.legacyMuscleGroup, phase: entry.phase, effort: entry.effort ?? null,
   });
 }
 
@@ -98,6 +98,7 @@ export function addWarmupRow(card) {
 /** Výměna cviku jen pro tento trénink: série zůstanou, váhy se smažou. */
 export const replaceExercise = (card, { name, muscleGroup, combo }, hint) => ({
   ...card, name, muscleGroup, combo, hint, legacyName: null, legacyMuscleGroup: null,
+  effort: null, rating: null, isRatingOpen: false, isRatingClosed: false,
   sets: card.sets.map((row) => ({ ...row, weight: '' })),
 });
 

@@ -29,7 +29,7 @@ function toEntry(card, orderIndex, existing, now) {
   const sets = new Map((existing?.sets ?? []).map((set) => [set.id, set]));
   return {
     id: card.id, exerciseName: card.name, muscleGroup: card.muscleGroup, orderIndex, ...NO_COMBO, ...card.combo,
-    legacyName: card.legacyName, legacyMuscleGroup: card.legacyMuscleGroup, phase: card.phase,
+    legacyName: card.legacyName, legacyMuscleGroup: card.legacyMuscleGroup, phase: card.phase, ...(card.effort ? { effort: card.effort } : {}),
     sets: card.sets.filter(isFilled).map((row) => toSet(row, sets.get(row.id), now)),
   };
 }

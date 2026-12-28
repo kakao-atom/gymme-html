@@ -12,6 +12,7 @@ import { validateState } from '../src/core/validate.js';
 import * as catalogTools from '../src/domain/catalog.js';
 import * as planTools from '../src/domain/plan.js';
 import * as programTools from '../src/domain/program-edit.js';
+import { EFFORT_LABELS, lastEffort, MAX_EFFORT, ratingOf } from '../src/domain/ratings.js';
 import { PHASES, ROLES } from '../src/domain/training.js';
 
 const { WEEKDAYS, applySetPlan, newExercise, newSet, summary } = planTools;
@@ -103,6 +104,18 @@ export function checkPlan(state) {
       .filter((name) => !planned.has(name) && !library.has(name)).map((name) => `cílová váha: ${name} není v plánu ani v knihovně`)];
 }
 
+/** Oblíbenost a poslední náročnost cviku od každého, kdo ho hodnotil. */
+function feedback(state, name) {
+  return state.people.flatMap((person) => {
+    const rating = ratingOf(state, person.id, name);
+    const last = lastEffort(state.sessions.filter((session) => session.personId === person.id), name);
+    const weights = last?.sets.filter((set) => set.setType !== 'R').map((set) => `${set.weight}×${set.reps}`).join(', ');
+    return [
+      ...(rating ? [` | ${person.name}: ★ ${rating.stars ?? '–'}/5${rating.note ? ` „${rating.note}“` : ''}`] : []),
+      ...(last ? [` | ${person.name}: náročnost ${last.effort}/${MAX_EFFORT} ${EFFORT_LABELS[last.effort].toLowerCase()} (${last.date}: ${weights})`] : [])];
+  }).join('');
+}
+
 function planLines(state, { week, weekday } = {}) {
   const targets = Object.values(state.weightTargets ?? {});
   return state.program.weeks.flatMap((item, index) => (week && week !== index + 1 ? [] : [
@@ -112,7 +125,7 @@ function planLines(state, { week, weekday } = {}) {
       ...day.exercises.map((exercise) => {
         const goals = targets.map((byName) => byName[exercise.name]?.[day.phase]?.weights.join('/')).filter(Boolean);
         const rests = [...new Set((exercise.setPlan ?? []).map((set) => planTools.restAfter(exercise, set)))].join('/');
-        return `- ${exercise.name} | ${summary(exercise)} | pauza ${rests} s${exercise.supersetID ? ' | supersérie' : ''}${goals.length ? ` | cíl ${goals.join('; ')} kg` : ''}`;
+        return `- ${exercise.name} | ${summary(exercise)} | pauza ${rests} s${exercise.supersetID ? ' | supersérie' : ''}${goals.length ? ` | cíl ${goals.join('; ')} kg` : ''}${feedback(state, exercise.name)}`;
       })])]));
 }
 export const describePlan = (state, where) => planLines(state, where).join('\n');

@@ -10,6 +10,7 @@ Webová verze Gymme v jednom HTML souboru. Nativní iOS verze je archiv v repu [
 - **Víc lidí:** tréninky, měření, připravenost a body mají `personId`, maxima a základ připravenosti jsou uložené po lidech. Obrazovky čtou `app.personal()` a zapisují přes `app.updatePersonal()` (uvnitř `personView` / `changeAs` z `src/domain/people.js`), doménové funkce proto pracují vždy s daty jednoho člověka. Program, cviky, kalendář, nemoc a volno jsou společné.
 - **Jednoručky:** o výpočtu rozhoduje název cviku. „Jednoruč“ = zapisuje se váha jedné činky a nazvedaná váha (`volumeOf`) se násobí dvěma; všechno ostatní se zapisuje celou vahou. Maxima a cíle jsou na jednu činku.
 - **Cílové váhy** (`weightTargets`, `src/domain/weight-targets.js`) jsou nepovinná část stavu po lidech, cviku a fázi. Vlastníkovi se předvyplní do první odcvičené série v téže fázi, ostatní je vidí jen jako text „Doporučení“. Nikdy se nezapisují do historie a konkrétní váhy do repozitáře nepatří.
+- **Hodnocení** (`src/domain/ratings.js`): `exerciseRatings` = oblíbenost cviku (hvězdičky a poznámka), jednou pro člověka a cvik, slouží k výměnám v plánu. `entry.effort` = náročnost 1–5 u každého tréninku vedle odcvičených vah. Obojí je zatím jen záznam, doporučené váhy ani plán nemění.
 - **Víc zařízení:** tabulku smí měnit víc zařízení. Každé si pamatuje poslední společnou verzi, `src/core/merge.js` slučuje po záznamech a skript odmítne zápis, který z aktuální verze nevychází. Nastavení zůstává vždy místní.
 - **Testy:** každá doménová funkce má test v `test/`. Synchronizace se zkouší proti skutečnému `Code.gs` (`test/support/sheet.js`).
 - **Jeden soubor na výstupu:** `dist/gymme.html` má všechno vložené uvnitř, bez CDN, a funguje offline.
@@ -43,6 +44,10 @@ Aktuální plán žije v Google tabulce (list „Stav“), ne v kódu. `src/seed
 6. Po ověření smaž `zmena.local.mjs`. Uživateli řekni, že telefon si změnu vezme při příštím otevření appky. Rozdělaný trénink zůstane podle starého plánu.
 
 Chyba „Tabulku mezitím změnilo jiné zařízení“ = nic se nezapsalo, spusť příkaz znovu od kroku 4.
+
+### Výměny podle hodnocení
+
+`show` vypíše u cviků hodnocení (`★ 2/5 „poznámka“`) a poslední náročnost s vahami. Program je společný: než navrhneš výměnu, podívej se na hodnocení všech lidí a na poznámky.
 
 ### Soubor se změnou
 
