@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEmptyState } from '../src/core/state.js';
 import { createStore } from '../src/core/store.js';
+import { doneSets } from '../src/domain/active-workout.js';
 import { newExercise, newSet, restDay } from '../src/domain/plan.js';
 import { createWorkout, DRAFT_KEY } from '../src/views/trenink/workout.js';
 
@@ -201,6 +202,29 @@ test('v novém tréninku se odebraná série zpátky nenabízí', () => {
   const { id } = cardsOf(workout)[0];
   workout.changeCard(id, (card) => ({ ...card, sets: card.sets.slice(1) }));
   assert.equal(workout.hasMissing(), false);
+});
+
+test('karta se sbalí a rozbalí, sbalení přežije znovunačtení i přesun', () => {
+  const { workout, local, store } = setup({ exercises: [bench, squat] });
+  workout.startFromPlan(DAY);
+  const { slot } = cardsOf(workout)[0];
+  assert.equal(workout.isCollapsed(slot), false);
+  workout.toggleCollapsed(slot);
+  workout.move(0, 1);
+  const again = setup({ local, state: store.get() }).workout;
+  assert.deepEqual(cardsOf(again).map((card) => again.isCollapsed(card.slot)), [false, true]);
+  again.toggleCollapsed(slot);
+  assert.equal(again.isCollapsed(slot), false);
+});
+
+test('souhrn sbalené karty bere jen odcvičené pracovní série', () => {
+  const { workout } = setup({ exercises: [full] });
+  workout.startFromPlan(DAY);
+  const [card] = cardsOf(workout);
+  workout.edit(card.id, card.sets[0].id, { weight: '20' });
+  complete(workout, 0);
+  complete(workout, 1);
+  assert.deepEqual(doneSets(cardsOf(workout)[0]), [{ weight: 80, reps: 5, durationSeconds: null }]);
 });
 
 // --- Víc lidí ---

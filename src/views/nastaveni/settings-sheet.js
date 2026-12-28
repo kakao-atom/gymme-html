@@ -9,6 +9,7 @@ import { MAIN_LIFTS, programExerciseName } from '../../seed/four-week-program.js
 import { button, card, field, muted, row, segmented, select, spacer, textInput, toggle } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
+import { testSound } from '../../ui/rest-alarm.js';
 import { saveFile } from '../../ui/save-file.js';
 import { ask, openSheet, toast } from '../../ui/sheet.js';
 import { openReadinessForm } from '../trenink/readiness-card.js';
@@ -24,11 +25,20 @@ const SYNC_ID = 'sync-section';
 const SCHEMES = [['light', 'Světlý'], ['dark', 'Tmavý'], ['system', 'Podle systému']];
 const LIFT_TITLES = { bench: 'Bench press', backSquat: 'Zadní dřep', deadlift: 'Mrtvý tah', ohp: 'Tlak nad hlavu' };
 
+async function trySound() {
+  const isPlaying = await testSound().catch((error) => {
+    console.warn('Zvuk se nepustil', error);
+    return false;
+  });
+  toast(isPlaying ? 'Hraje 3, 2, 1, konec. Neslyšíš nic? Vypni tichý režim a přidej hlasitost.' : 'Prohlížeč zvuk nepustil. Zavři Gymme a otevři ho znovu.', !isPlaying);
+}
+
 const link = (label, onclick) => el('button', { type: 'button', className: 'link', onclick }, el('span', { className: 'grow', textContent: label }), icon('right', 14));
 
 function trainingSection(app, data) {
   return card({}, el('h2', { textContent: 'Trénink' }), segmented('Jednotky váhy', [['kg', 'kg'], ['lbs', 'lbs']], app.state().settings.weightUnit, (weightUnit) => app.updateSettings({ weightUnit })),
     muted('Váhy se zapisují a ukazují v kg. Volba se jen uloží, nic se nepřepočítává (stejně jako v iPhone verzi).'),
+    button('Vyzkoušet zvuk pauzy', trySound, { kind: 'outline' }), muted('Na iPhonu pípá jen s vypnutým tichým režimem a s otevřeným Gymme. Hudbu nezastaví.'),
     link('Hodnocení cviků', () => openRatings(app)), link('Kategorie cviků', () => openCatalog(app)), link('Převod starých názvů cviků', () => openMigration(app, data)));
 }
 

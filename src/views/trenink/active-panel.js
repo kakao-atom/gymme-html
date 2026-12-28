@@ -1,7 +1,7 @@
 // Zdroj: Gymme/Views/WorkoutTab/ExerciseCardView.swift, WorkoutView+Panels.swift (activeWorkoutPanel)
 import { formatDay } from '../../core/dates.js';
 import {
-  addWarmupRow, addWorkingRow, cardEstimate, hasEnteredValues, isCardOfHolds, isFilled, removeRow, rowPlaceholders, updateRow,
+  addWarmupRow, addWorkingRow, cardEstimate, doneSets, hasEnteredValues, isCardOfHolds, isFilled, removeRow, rowPlaceholders, updateRow,
 } from '../../domain/active-workout.js';
 import { closedCount, hasOpenRows } from '../../domain/group-workout.js';
 import { personName } from '../../domain/people.js';
@@ -11,11 +11,10 @@ import { techniqueLabel } from '../../domain/training.js';
 import { SET_TYPES, weightLabel } from '../../domain/workout.js';
 import { button, iconButton, muscleBadge, row as line, spacer } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
-import { setCountLabel } from '../../ui/format.js';
+import { setCountLabel, setsSummary } from '../../ui/format.js';
 import { makeSortable } from '../../ui/gestures.js';
 import { holdToSort, scrollPage } from '../../ui/hold-sort.js';
 import { icon, muscleIcon } from '../../ui/icons.js';
-import { unlockSound } from '../../ui/rest-alarm.js';
 import { ask, toast } from '../../ui/sheet.js';
 import { openExercisePicker } from '../exercise-picker.js';
 import { loadHint, planDayHeader } from '../plan-parts.js';
@@ -63,7 +62,6 @@ export function createActivePanel(app) {
   }
 
   const complete = (card, set) => {
-    unlockSound();
     if (!workout.complete(card.id, set.id)) toast('Doplň váhu a opakování.', true);
   };
 
@@ -113,12 +111,28 @@ export function createActivePanel(app) {
     line(el('small', { textContent: 'Jak těžké to bylo' }), spacer(), el('small', { className: 'strong', textContent: EFFORT_LABELS[card.effort ?? 0] })),
     effortPicker(card.id, card.effort, (effort) => workout.setEffort(card.id, effort)));
 
+  /** Název sbalí a rozbalí kartu; podržením se karta pořád přesouvá. */
+  const title = (card, isCollapsed) => el('h3', {}, el('button', { type: 'button', className: 'exercise-title', 'data-hold': '', 'data-key': `title-${card.slot}`,
+    'aria-expanded': String(!isCollapsed), onclick: () => workout.toggleCollapsed(card.slot) }, el('span', { textContent: card.name }), icon(isCollapsed ? 'right' : 'down', 16)));
+
+  /** Sbalená karta: kolik sérií je hotovo a co se odcvičilo, u víc lidí stav každého. */
+  function collapsedCard(card, index) {
+    const progress = (item) => `${closedCount(item)}/${item.sets.length}`;
+    const isDone = workout.lanes(index).every((lane) => !hasOpenRows(lane.card));
+    const text = isGroup() ? workout.lanes(index).map((lane) => `${personName(app.state(), lane.personId)} ${progress(lane.card)}`).join(' · ')
+      : [`${progress(card)} sérií`, setsSummary(doneSets(card))].filter(Boolean).join(' · ');
+    return el('section', { id: `card-${card.slot}`, className: 'card exercise collapsed', 'aria-label': card.name },
+      el('header', { className: 'exercise-header' }, muscleIcon(card.muscleGroup), el('div', { className: 'grow' }, title(card, true),
+        el('small', { className: `exercise-summary ${isDone ? 'accent' : ''}`, textContent: `${isDone ? '✓ ' : ''}${text}` }))));
+  }
+
   function exerciseCard(_, index) {
     const shown = workout.shown(index);
     const { card } = workout.lanes(index).find(({ personId }) => personId === shown);
+    if (workout.isCollapsed(card.slot)) return collapsedCard(card, index);
     const saved = ratingOf(app.state(), shown, card.name);
     const header = el('header', { className: 'exercise-header' }, muscleIcon(card.muscleGroup),
-      el('div', { className: 'grow' }, el('h3', { textContent: card.name }),
+      el('div', { className: 'grow' }, title(card, false),
         el('div', { className: 'badges' }, muscleBadge(card.muscleGroup), card.supersetID ? el('small', { className: 'accent strong', textContent: 'Supersérie' }) : null,
           saved ? el('button', { type: 'button', className: 'rating-badge', 'aria-label': 'Upravit hodnocení cviku', 'aria-expanded': String(Boolean(card.isRatingOpen)),
             onclick: () => workout.toggleRating(card.id), textContent: `★ ${saved.stars ?? '–'}` }) : null)),
