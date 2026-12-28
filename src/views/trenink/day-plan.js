@@ -3,7 +3,7 @@ import { formatDay } from '../../core/dates.js';
 import { formatWeight } from '../../domain/format.js';
 import { dayTools } from '../../domain/context.js';
 import { personName, personView } from '../../domain/people.js';
-import { sessionOn, sortedEntries, strengthSets, volumeOf, workingSets } from '../../domain/workout.js';
+import { sessionOn, sortedEntries, volumeOf, workingSets } from '../../domain/workout.js';
 import { button, card, muted, row, spacer } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { setCountLabel, setsSummary } from '../../ui/format.js';
@@ -14,7 +14,7 @@ import { hasTrained } from './people-picker.js';
 export function completedList(session) {
   const entries = sortedEntries(session).filter((entry) => workingSets(entry).length);
   const setCount = entries.flatMap(workingSets).length;
-  const volume = volumeOf(entries.flatMap(strengthSets));
+  const volume = volumeOf(entries);
   return el('div', { className: 'completed' },
     row(icon('check', 18), el('strong', { textContent: 'Odcvičeno' }), spacer(), el('small', { textContent: `${setCountLabel(setCount)} · ${formatWeight(volume)} kg` })),
     entries.map((entry) => el('div', { className: 'planned-row' }, muscleIcon(entry.muscleGroup, 16),
