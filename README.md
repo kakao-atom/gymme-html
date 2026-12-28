@@ -21,7 +21,9 @@ Výstup je jediný soubor `dist/gymme.html`, který funguje i offline. Každý p
 3. Přidáš-li si Gymme na plochu, má tam vlastní úložiště oddělené od Safari. V Safari dej Nastavení → Google tabulka → Připojit Gymme na ploše → Zkopírovat připojení, v Gymme na ploše pak Připojit tabulku → Vložit připojení. Jde to i přes soubor. Dál zapisuj jen v Gymme na ploše.
 4. Historie se načte z tabulky a další změny se do ní samy odesílají.
 
-Každá odkliknutá série se hned uloží v prohlížeči a do tří minut (nebo při odchodu z appky) odešle do tabulky. Rozdělaný trénink jde proto dokončit na jiném zařízení přes „Pokračovat v tréninku“, ukládat ho předtím není potřeba. Do už uloženého tréninku vrátí neodcvičené série „Upravit trénink“ → „Doplnit zbytek z plánu“.
+Každá odkliknutá série se hned uloží v prohlížeči a do tří minut (nebo při odchodu z appky) odešle do tabulky. Rozdělaný trénink jde proto dokončit na jiném zařízení přes „Pokračovat v tréninku“, ukládat ho předtím není potřeba. „Pokračovat v tréninku“ je u dnešního tréninku i po uložení. U starších vrátí neodcvičené série „Upravit trénink“ → „Doplnit zbytek z plánu“.
+
+Konec pauzy se odpočítává pípáním (3, 2, 1), které nezastaví ani neztiší hudbu z jiné appky. Pípá jen otevřené Gymme: na pozadí by to na iPhonu bez zastavení hudby nešlo.
 
 ### Víc lidí
 

@@ -1,7 +1,7 @@
 // Zdroj: Gymme/Views/WorkoutTab/RestTimerBanner.swift
 // Pauza dole na obrazovce. Víc lidí má časovače vedle sebe ve stejném pořadí, v jakém cvičí.
 import { personName } from '../../domain/people.js';
-import { formatRest, remainingMs, REST_EXTEND_SECONDS, REST_WARNING_SECONDS } from '../../domain/rest.js';
+import { formatRest, remainingMs, REST_EXTEND_SECONDS, restCue } from '../../domain/rest.js';
 import { button } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
@@ -12,7 +12,7 @@ const TICK_MS = 250;
 export function createRestBar(app) {
   const { workout } = app;
   let ticker = null;
-  let signalled = {}; // { člověk: { warning, end } } = pauzy, které už píply
+  let signalled = {}; // { člověk: { druh pípnutí: konec pauzy } } = co už zaznělo
   let bar = null;
   let opened = null; // člověk s otevřenými tlačítky
 
@@ -22,10 +22,10 @@ export function createRestBar(app) {
   };
 
   function beep(personId, endsAt, left) {
-    const kind = left === 0 ? 'end' : left <= REST_WARNING_SECONDS * 1000 ? 'warning' : null;
+    const kind = restCue(left);
     if (!kind || signalled[personId]?.[kind] === endsAt) return;
     signalled = { ...signalled, [personId]: { ...signalled[personId], [kind]: endsAt } };
-    signal(kind);
+    signal(kind.startsWith('count') ? 'count' : kind);
   }
 
   function show(personId, endsAt, left) {
@@ -82,7 +82,7 @@ export function createRestBar(app) {
     if (!active.length) return null;
     const { people, rests } = workout.get();
     // Pauza doběhlá ještě před načtením stránky už nepípá.
-    if (!ticker) active.filter((personId) => rests[personId] <= Date.now()).forEach((personId) => { signalled = { ...signalled, [personId]: { warning: rests[personId], end: rests[personId] } }; });
+    if (!ticker) active.filter((personId) => rests[personId] <= Date.now()).forEach((personId) => { signalled = { ...signalled, [personId]: { end: rests[personId] } }; });
     const inner = people.length === 1 ? single(people[0]) : group(people, active);
     bar = el('div', {}, inner);
     ticker ??= setInterval(tick, TICK_MS);
