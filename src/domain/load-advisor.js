@@ -34,7 +34,9 @@ export function readinessAdvice(last, { readiness, repsTargets, next }) {
   if (!isKnown && !repsTargets.some((target) => target !== null)) return { kind: 'lastOnly', weight };
   if (isKnown && readiness.band === 'medium') return { kind: 'hold', weight };
   if (isKnown && readiness.band === 'low') return { kind: 'easeOff' };
-  const isAllDone = repsTargets.every((target, index) => (last.sets[index]?.reps ?? 0) >= (target ?? 1));
+  // zvyšuje se, jen když všechny série s cílem držely nejvyšší váhu
+  const isDone = (set, target) => (set?.reps ?? 0) >= (target ?? 1) && (target === null || set.weight >= weight);
+  const isAllDone = repsTargets.every((target, index) => isDone(last.sets[index], target));
   return isAllDone ? { kind: 'pushUp', weight: next } : { kind: 'holdFinishReps', weight };
 }
 

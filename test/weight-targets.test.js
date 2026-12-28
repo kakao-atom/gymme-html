@@ -6,6 +6,7 @@ import { validateState } from '../src/core/validate.js';
 import { cardFromPlan, completeRow, exerciseHint, rowPlaceholders } from '../src/domain/active-workout.js';
 import { renameReferences } from '../src/domain/catalog.js';
 import { planningContext } from '../src/domain/context.js';
+import { nextLoad, roundLoad } from '../src/domain/load-grid.js';
 import { adviceText } from '../src/domain/load-advisor.js';
 import { changeAs, personView } from '../src/domain/people.js';
 import { applySetPlan, newExercise, newSet } from '../src/domain/plan.js';
@@ -100,4 +101,35 @@ test('lehký trénink nesráží odhad maxima ani návrh pro těžký den', () =
   assert.deepEqual(planAdvice(planned(DEADLIFT, [newSet('T', { reps: '3' })]), 'strength', context), { kind: 'lastOnly', weight: 160 });
   const onlyLight = contextOf(makeState(undefined, { sessions: sessions.slice(1) }), 'P1');
   assert.equal(estimated1RM(DEADLIFT, onlyLight).toFixed(1), '122.5');
+});
+
+const SKULL = 'Triceps · Obouruč · Skullcrusher';
+const LUNGE = 'Výpady · Jednoruč · Dozadu';
+const plain = (sessions) => contextOf(makeState(undefined, { sessions }), 'P1');
+
+test('deload těžší než starší trénink se z návrhu nevynechá', () => {
+  const context = plain([history('2026-11-06', ROW, [['T', 35, 15]]), history('2026-12-18', ROW, [['L', 80, 15]], { phase: 'deload' })]);
+  assert.equal(targetWeights(planned(ROW, [newSet('T', { reps: '12' })]), 'volume', context)[0], 80);
+  assert.equal(targetWeights(planned(ROW, [newSet('L', { reps: '12' })]), 'deload', context)[0], 70);
+});
+
+test('přidává se, jen když všechny série drží nejvyšší váhu', () => {
+  const advice = (...weights) => planAdvice(planned(ROW, repeat(3, newSet('T', { reps: '10' }))), 'volume',
+    plain([history('2026-12-20', ROW, weights.map((weight) => ['T', weight, 10]), { phase: 'volume' })]));
+  assert.equal(advice(60, 60, 60).kind, 'pushUp');
+  assert.deepEqual(advice(60, 60, 50), { kind: 'holdFinishReps', weight: 60 });
+  assert.deepEqual(advice(50, 60, 60), { kind: 'holdFinishReps', weight: 60 });
+});
+
+test('drop série je lehčí než pracovní i bez zadaného cíle', () => {
+  const context = plain([history('2026-12-20', ROW, [['T', 60, 10], ['D', 60, 10]], { phase: 'volume' })]);
+  const drop = planned(ROW, [newSet('T', { reps: '10' }), newSet('D')]);
+  assert.deepEqual(targetWeights(drop, 'volume', context), [65, 47.5]);
+  assert.deepEqual(targetWeights(drop, 'volume', plain([])), [null, null]);
+});
+
+test('váhy jdou naložit na EZ osu i na dvě jednoručky', () => {
+  assert.deepEqual([nextLoad(43, SKULL), roundLoad(45, SKULL)], [46, 43]);
+  assert.deepEqual([nextLoad(60, LUNGE), roundLoad(52.5, LUNGE)], [65, 50]);
+  assert.equal(nextLoad(70, 'Tlaky · Jednoruč · Šikmá lavice'), 75);
 });

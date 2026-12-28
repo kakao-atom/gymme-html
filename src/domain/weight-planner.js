@@ -57,9 +57,16 @@ export function estimated1RM(exerciseName, { date, sessions, manualMaxes }) {
 
 const roundFor = (weight, exercise) => roundLoad(weight, exercise.name);
 
-/** Poslední výkon mimo deload × 0,9, dolů na krok. */
-function deloadTarget(exercise, { date, sessions }) {
-  const last = lastPerformance(exercise.name, date, sessions, (entry) => !isDeload(entry));
+/** Poslední výkon mimo deload. Deload jen tehdy, když byl těžší nebo nic jiného není. */
+function lastRegular(exerciseName, { date, sessions }) {
+  const latest = lastPerformance(exerciseName, date, sessions);
+  const regular = lastPerformance(exerciseName, date, sessions, (entry) => !isDeload(entry));
+  return regular && regular.weight >= latest.weight ? regular : latest;
+}
+
+/** Poslední běžný výkon × 0,9, dolů na krok. */
+function deloadTarget(exercise, context) {
+  const last = lastRegular(exercise.name, context);
   return last ? roundFor(last.weight * DELOAD_FACTOR, exercise) : null;
 }
 
@@ -77,7 +84,7 @@ const strengthTargets = (exercise) => workingPlan(exercise).filter((set) => set.
 /** Stejná fáze → postup podle splněných opakování (a připravenosti); jiná fáze → jen minulá váha (raději ne z deloadu), bez zvyšování. */
 function progression(exercise, phase, { date, sessions, readiness }) {
   const samePhase = phase && lastPerformance(exercise.name, date, sessions, (entry) => entry.phase === phase);
-  const last = samePhase || lastPerformance(exercise.name, date, sessions, (entry) => !isDeload(entry)) || lastPerformance(exercise.name, date, sessions);
+  const last = samePhase || lastRegular(exercise.name, { date, sessions });
   const canAdvance = Boolean(samePhase || !phase) && !isBodyweight(exercise);
   const advice = readinessAdvice(last, {
     readiness, repsTargets: strengthTargets(exercise), next: canAdvance && last ? nextLoad(last.weight, exercise.name) : null });
@@ -95,11 +102,17 @@ export function setTarget(set, exercise, phase, context) {
 
 export function targetWeights(exercise, phase, context) {
   const target = activeTarget(exercise.name, phase, context);
-  return workingPlan(exercise).map((set, index) => {
+  const weightFor = (set, index) => {
     if (!target) return setTarget(set, exercise, phase, context);
-    if (set.holdSeconds != null) return null;
-    const weight = targetForSet(target, index);
-    return set.type === 'D' ? roundFor(weight * DROP_FACTOR, exercise) : weight;
+    return set.holdSeconds != null ? null : targetForSet(target, index);
+  };
+  const plan = workingPlan(exercise);
+  const weights = plan.map((set, index) => (set.type === 'D' ? null : weightFor(set, index)));
+  // drop série je o čtvrtinu lehčí než poslední pracovní před ní
+  return plan.map((set, index) => {
+    if (set.type !== 'D') return weights[index];
+    const working = weights.slice(0, index).findLast((weight) => weight !== null);
+    return working ? roundFor(working * DROP_FACTOR, exercise) : null;
   });
 }
 

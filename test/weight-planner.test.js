@@ -86,7 +86,7 @@ test('deload nikdy nezvyšuje', () => {
   assert.equal(setTarget(capped, planned(BENCH, [capped]), 'volume', manual), 90);
 });
 
-test('výdrž, rozehřátí, lehké a drop série bez cílové váhy', () => {
+test('výdrž a rozehřátí bez cílové váhy, drop série lehčí než pracovní', () => {
   const hold = newSet('T', { holdSeconds: 30 });
   const name = 'Vis · Vlastní váha';
   const c = context([history('2026-11-23', name, [['T', 10, 5]])]);
@@ -94,7 +94,7 @@ test('výdrž, rozehřátí, lehké a drop série bez cílové váhy', () => {
   assert.deepEqual(planAdvice(planned(name, [hold], 'Záda'), 'volume', c), { kind: 'noLoad' });
   assert.equal(setTarget(newSet('R'), planned(name, [hold], 'Záda'), 'volume', c), null);
   const technique = context([history('2026-11-23', BENCH, [['T', 90, 5]], { phase: 'technique' })]);
-  assert.deepEqual(targetWeights(planned(BENCH, [newSet('T', { reps: '5' }), newSet('D')]), 'technique', technique), [90, null]);
+  assert.deepEqual(targetWeights(planned(BENCH, [newSet('T', { reps: '5' }), newSet('D')]), 'technique', technique), [90, 65]);
 });
 
 test('historie bez fáze', () => {

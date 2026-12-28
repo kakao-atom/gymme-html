@@ -32,7 +32,7 @@ test('předvyplnění: cíl, jinak minulá série, jinak nula', () => {
 test('odkliknutí prázdné série ji doplní z předvyplnění', () => {
   const card = cardOf(plan([newSet('T', { reps: '5' })]));
   const { card: done, isNew, row } = completeRow(card, card.sets[0].id, new Date('2026-12-28T10:00:00Z'));
-  assert.deepEqual([row.weight, row.reps, row.completedAt, isNew], ['93', '5', '2026-12-28T10:00:00.000Z', true]);
+  assert.deepEqual([row.weight, row.reps, row.completedAt, isNew], ['92,5', '5', '2026-12-28T10:00:00.000Z', true]);
   const again = completeRow(updateRow(done, row.id, { reps: '6' }), row.id, new Date('2026-12-28T11:00:00Z'));
   assert.equal(again.isNew, false);
   assert.equal(again.row.completedAt, '2026-12-28T10:00:00.000Z');
