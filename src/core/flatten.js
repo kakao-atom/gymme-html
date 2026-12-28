@@ -1,6 +1,6 @@
 // Převod stavu appky na řádky čitelných listů v Google tabulce (sloupce viz apps-script/Code.gs).
 import { FIRST_PERSON_ID } from '../domain/people.js';
-import { strengthSets, volumeOf, workingSets } from '../domain/workout.js';
+import { volumeOf, workingSets } from '../domain/workout.js';
 
 const SECONDS_PER_HOUR = 3600;
 
@@ -22,7 +22,7 @@ function sessionRow(session, person, fallback) {
     healthWorkoutSavedBy: session.healthWorkoutSavedBy,
     exerciseCount: session.entries.length,
     setCount: session.entries.flatMap(workingSets).length,
-    volumeKg: volumeOf(session.entries.flatMap(strengthSets)), person,
+    volumeKg: volumeOf(session.entries), person,
     updatedAt: session.finishedAt ?? fallback,
   };
 }

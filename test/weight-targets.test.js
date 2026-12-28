@@ -128,8 +128,7 @@ test('drop série je lehčí než pracovní i bez zadaného cíle', () => {
   assert.deepEqual(targetWeights(drop, 'volume', plain([])), [null, null]);
 });
 
-test('váhy jdou naložit na EZ osu i na dvě jednoručky', () => {
+test('váhy jdou naložit na EZ osu i na jednoručky', () => {
   assert.deepEqual([nextLoad(43, SKULL), roundLoad(45, SKULL)], [46, 43]);
-  assert.deepEqual([nextLoad(60, LUNGE), roundLoad(52.5, LUNGE)], [65, 50]);
-  assert.equal(nextLoad(70, 'Tlaky · Jednoruč · Šikmá lavice'), 75);
+  assert.deepEqual([nextLoad(60, LUNGE), roundLoad(52.5, LUNGE)], [62.5, 52.5]);
 });

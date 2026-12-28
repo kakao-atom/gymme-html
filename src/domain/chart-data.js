@@ -9,15 +9,19 @@ export const UNCATEGORIZED = 'nezarazene';
 export const MAX_SERIES = 8;
 const MAIN_LIFT_COUNT = 3;
 
-const VALUES = { oneRM: best1RM, maxWeight: (sets) => Math.max(...sets.map((set) => set.weight)), volume: volumeOf };
+const VALUES = {
+  oneRM: (entries) => best1RM(entries.flatMap(strengthSets)),
+  maxWeight: (entries) => Math.max(...entries.flatMap(strengthSets).map((set) => set.weight)),
+  volume: volumeOf,
+};
 const byDay = (a, b) => a.day.localeCompare(b.day);
 const inRange = (day, { days, today }) => days === null || day >= addDays(today, -days);
 
 /** Jeden bod za trénink. Trénink bez sérií s váhou (jen výdrže) bod nemá. */
 export function exerciseSeries(sessions, name, { mode, days, today }) {
   return sessions.filter((session) => inRange(session.date, { days, today })).flatMap((session) => {
-    const sets = session.entries.filter((entry) => entry.exerciseName === name).flatMap(strengthSets);
-    return sets.length ? [{ day: session.date, value: VALUES[mode](sets) }] : [];
+    const entries = session.entries.filter((entry) => entry.exerciseName === name && strengthSets(entry).length);
+    return entries.length ? [{ day: session.date, value: VALUES[mode](entries) }] : [];
   }).toSorted(byDay);
 }
 

@@ -17,11 +17,8 @@ const barbell = (bar) => (weight) => {
 const stack = (weight) => stepped(weight + TOLERANCE >= STACK_LIMIT_KG ? 5 : 2.5)(weight);
 
 const DEFAULT_GRID = stepped(2.5);
-// Cviky, u kterých název neříká, na čem se cvičí: skullcrusher na EZ ose, součet dvou jednoruček po 2,5 kg.
-const NAMED_GRIDS = [
-  [/Skullcrusher/, barbell(8)],
-  [/^Výpady · Jednoruč|Jednoruč · Šikmá lavice/, stepped(5)],
-];
+// Cviky, u kterých název neříká, na čem se cvičí: skullcrusher na EZ ose.
+const NAMED_GRIDS = [[/Skullcrusher/, barbell(8)]];
 // Rozhoduje první shoda s podskupinou cviku.
 const GRIDS = [
   [/\bEZ\b/, barbell(8)],

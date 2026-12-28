@@ -7,7 +7,7 @@ import { closedCount, hasOpenRows } from '../../domain/group-workout.js';
 import { personName } from '../../domain/people.js';
 import { sideLabel } from '../../domain/plan.js';
 import { techniqueLabel } from '../../domain/training.js';
-import { SET_TYPES } from '../../domain/workout.js';
+import { SET_TYPES, weightLabel } from '../../domain/workout.js';
 import { button, iconButton, muscleBadge, row as line, spacer } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { setCountLabel } from '../../ui/format.js';
@@ -50,7 +50,7 @@ export function createActivePanel(app) {
   }
 
   function setInput(card, set, key, placeholder) {
-    const label = { weight: 'Váha (kg)', reps: 'Opakování', duration: 'Čas (s)' }[key];
+    const label = { weight: weightLabel(card.name), reps: 'Opakování', duration: 'Čas (s)' }[key];
     return el('input', {
       type: 'text', className: 'set-input', inputMode: key === 'weight' ? 'decimal' : 'numeric', enterKeyHint: 'next', autocomplete: 'off',
       'aria-label': label, 'data-key': `${key}-${set.id}`, placeholder, value: set[key],
@@ -107,7 +107,7 @@ export function createActivePanel(app) {
     const repsLabel = isCardOfHolds(card) ? 'Čas (s)' : card.perSide ? `Opak./${sideLabel(card.muscleGroup)}` : 'Opak.';
     return el('section', { id: `card-${card.slot}`, className: 'card exercise', 'aria-label': card.name }, header,
       isGroup() ? turnTabs(index, shown) : null, loadHint(card.hint, card.note),
-      el('div', { className: 'set-row set-head', 'aria-hidden': 'true' }, ['Typ', 'Váha (kg)', repsLabel, '', ''].map((textContent) => el('small', { textContent }))),
+      el('div', { className: 'set-row set-head', 'aria-hidden': 'true' }, ['Typ', weightLabel(card.name), repsLabel, '', ''].map((textContent) => el('small', { textContent }))),
       card.sets.map((set) => setRow(card, set)),
       el('small', { id: `estimate-${card.id}`, className: 'estimate', textContent: estimateText(card) }),
       el('div', { className: 'add-row' },

@@ -14,7 +14,14 @@ export const workingSets = (entry) => entry.sets.filter((set) => !isWarmup(set))
 export const strengthSets = (entry) => workingSets(entry).filter((set) => set.reps > 0 && set.weight > 0);
 /** Rozehřátí vždy před pracovními sériemi. */
 export const displaySets = (entry) => [...entry.sets.filter(isWarmup), ...workingSets(entry)];
-export const volumeOf = (sets) => sets.reduce((sum, set) => sum + set.reps * set.weight, 0);
+
+/** U cviků Jednoruč se zapisuje váha jedné činky, zvedají se dvě. Ostatní se zapisují celou vahou. */
+const isDumbbell = (exerciseName) => /Jednoruč/.test(exerciseName);
+const DUMBBELL_COUNT = 2;
+export const weightLabel = (exerciseName) => (isDumbbell(exerciseName) ? 'Kg / činka' : 'Váha (kg)');
+/** Nazvedaná váha pracovních sérií všech daných cviků. */
+export const volumeOf = (entries) => entries.reduce((total, entry) => (
+  total + (isDumbbell(entry.exerciseName) ? DUMBBELL_COUNT : 1) * strengthSets(entry).reduce((sum, set) => sum + set.reps * set.weight, 0)), 0);
 
 /** Dokončený trénink, nebo starší záznam bez průběžně ukládaných sérií. */
 export function isFinished(session) {

@@ -3,7 +3,7 @@ import { formatDay } from '../../core/dates.js';
 import { MUSCLES } from '../../domain/catalog.js';
 import { overrideCounts, removeOverride, saveDayNote, saveDayPlan, toggleDayFlag } from '../../domain/day-overrides.js';
 import { formatWeight } from '../../domain/format.js';
-import { sessionOn, sortedEntries, strengthSets, volumeOf } from '../../domain/workout.js';
+import { sessionOn, sortedEntries, volumeOf } from '../../domain/workout.js';
 import { button, card, chip, field, muscleBadge, muted, row, spacer, textArea, textInput, toggle } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { muscleColor, muscleIcon } from '../../ui/icons.js';
@@ -65,7 +65,7 @@ export function openDayDetail(app, day) {
     }));
 
     const record = session?.entries.length ? card({}, el('h2', { textContent: 'Záznamy z tréninku' }), sortedEntries(session).map((entry) => el('div', {}, entryRow(entry),
-      el('small', { textContent: `Objem: ${formatWeight(volumeOf(strengthSets(entry)))} kg` }))))
+      el('small', { textContent: `Objem: ${formatWeight(volumeOf([entry]))} kg` }))))
       : day <= app.today() ? card({}, muted('Žádný záznam tréninku pro tento den', { className: 'center' })) : null;
     return { body: [planCard, flags, editor, noteCard, personSwitch(app), record] };
   } });
