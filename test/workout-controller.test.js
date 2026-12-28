@@ -144,6 +144,65 @@ test('psaní do pole je tiché, ostatní změny obrazovku překreslí', () => {
   assert.equal(renders, 1);
 });
 
+const full = newExercise({ name: 'Tlaky', muscleGroup: 'Prsa', note: 'Lokty u těla', defaultRestSeconds: 90, setPlan: [
+  newSet('R', { reps: '10' }), newSet('T', { reps: '5', weight: 80 }), newSet('T', { reps: '4', weight: 85, restSeconds: 200 }), newSet('D', { reps: '12', weight: 50 })] });
+const shape = (card) => card.sets.map((row) => `${row.setType}${row.completedAt ? '✓' : ''}${row.targetWeight ?? ''}/${row.targetReps}`);
+
+test('pokračování na jiném zařízení vrátí hotové série i zbytek plánu na svém místě', () => {
+  const first = setup({ exercises: [full, squat] });
+  first.workout.startFromPlan(DAY);
+  complete(first.workout, 1);
+  const { workout, store } = setup({ state: first.store.get() });
+  workout.continueWorkout(DAY);
+  const [card, other] = cardsOf(workout);
+  assert.deepEqual(shape(card), ['R/10', 'T✓80/5', 'T85/4', 'D50/12']);
+  assert.equal(card.sets[2].restSeconds, 200);
+  assert.equal(card.note, 'Lokty u těla');
+  assert.equal(other.name, 'Dřep');
+  assert.equal(workout.hasMissing(), false);
+  complete(workout, 2);
+  assert.deepEqual(store.get().sessions[0].entries[0].sets.map((set) => set.weight), [80, 85]);
+});
+
+test('uložený trénink jde doplnit zbytkem plánu, prázdné série se neuloží', () => {
+  const { workout, store } = setup({ exercises: [full, squat] });
+  workout.startFromPlan(DAY);
+  complete(workout, 1);
+  workout.finish();
+  workout.end();
+  workout.resume(DAY);
+  assert.deepEqual(shape(cardsOf(workout)[0]), ['T✓80/5']);
+  assert.equal(workout.hasMissing(), true);
+  workout.startFromPlan(DAY);
+  assert.deepEqual(shape(cardsOf(workout)[0]), ['R/10', 'T✓80/5', 'T85/4', 'D50/12']);
+  workout.startFromPlan(DAY);
+  assert.equal(rowsOf(workout).length, 5);
+  workout.finish();
+  assert.deepEqual(store.get().sessions[0].entries.map((entry) => entry.sets.length), [1]);
+  assert.equal(store.get().scoreEvents.filter((event) => event.type === 'workout_completed').length, 1);
+});
+
+test('série navíc a změněný typ doplnění nezdvojí', () => {
+  const { workout } = setup({ exercises: [full] });
+  workout.startFromPlan(DAY);
+  const { id, sets } = cardsOf(workout)[0];
+  workout.changeCard(id, (card) => ({ ...card, sets: card.sets.map((row) => (row.id === sets[2].id ? { ...row, setType: 'L' } : row)) }));
+  complete(workout, 1);
+  complete(workout, 2);
+  workout.end();
+  workout.continueWorkout(DAY);
+  assert.equal(rowsOf(workout).length, 4);
+  assert.equal(rowsOf(workout).filter((row) => row.completedAt).length, 2);
+});
+
+test('v novém tréninku se odebraná série zpátky nenabízí', () => {
+  const { workout } = setup({ exercises: [full] });
+  workout.startFromPlan(DAY);
+  const { id } = cardsOf(workout)[0];
+  workout.changeCard(id, (card) => ({ ...card, sets: card.sets.slice(1) }));
+  assert.equal(workout.hasMissing(), false);
+});
+
 // --- Víc lidí ---
 
 function setupGroup(exercises = [bench, squat]) {

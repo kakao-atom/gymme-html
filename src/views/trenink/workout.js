@@ -1,7 +1,7 @@
 // Zdroj: Gymme/Views/WorkoutTab/WorkoutView+Actions.swift (startWorkout, completeSet, saveWorkout, endWorkout)
 // Rozpracovaný trénink. Drží se v localStorage, aby přežil znovunačtení stránky.
 import { newId } from '../../core/ids.js';
-import { completeRow, insertCard, isFilled, missingPlanned, moveCard, replaceExercise, updateRow } from '../../domain/active-workout.js';
+import { completeRow, fillFromPlan, insertCard, isFilled, isMissingSets, missingPlanned, moveCard, replaceExercise, updateRow } from '../../domain/active-workout.js';
 import { dayTools } from '../../domain/context.js';
 import { alignCards, hasOpenRows, shownPerson, skipRow } from '../../domain/group-workout.js';
 import { changeAs, deviceOf, personView } from '../../domain/people.js';
@@ -13,7 +13,7 @@ export const DRAFT_KEY = 'gymme-draft';
 
 /*
  * draft = { day, groupId, people: [id v pořadí], cards: { id: [karta] }, rests: { id: konec pauzy }, editing: { id: bool },
- *           chosen: { slot: ručně vybraný člověk }, removedIds: [id odebraných cviků] }
+ *           chosen: { slot: ručně vybraný člověk }, removedIds: [id odebraných cviků], isResumed: karty vznikly z uloženého tréninku }
  * Seznamy karet jsou u všech stejně dlouhé a ve stejném pořadí.
  */
 function readDraft(local, personId) {
@@ -63,18 +63,36 @@ export function createWorkout({ store, local, now, today }) {
     return { ...draft.chosen, [slot]: null };
   };
 
-  function open(day, people, lists) {
+  function open(day, people, lists, { isResumed = false, isSilent = false } = {}) {
     const isEditing = (personId) => {
       const session = sessionOn(personView(store.get(), personId).sessions, day);
       return Boolean(session && isFinished(session));
     };
-    set({ day, groupId: people.length > 1 ? newId() : null, people, cards: lists, rests: {}, editing: forPeople(people, isEditing), chosen: {}, removedIds: [] });
+    set({ day, groupId: people.length > 1 ? newId() : null, people, cards: lists, rests: {}, editing: forPeople(people, isEditing), chosen: {}, removedIds: [], isResumed }, { isSilent });
   }
   /** Stejný cvik pro všechny, každý se svou nápovědou a vahami. */
   const newSlot = (makeCard) => {
     const slot = newId();
     return (personId) => ({ ...makeCard(personId), slot });
   };
+  /** Karta plánu ke kartě z uloženého tréninku, null = cvik v plánu není. */
+  const plannedCard = (personId, card) => {
+    const dayTool = tools(personId, draft.day);
+    const planned = dayTool.plan.exercises.find((exercise) => exercise.name === card.name);
+    return planned ? dayTool.planCard(planned) : null;
+  };
+  const missingExercises = () => missingPlanned(draft.cards[draft.people[0]], tools(draft.people[0], draft.day).plan.exercises);
+  // v novém tréninku chybí jen série, které uživatel sám odebral
+  const isResumed = () => Boolean(draft.isResumed ?? Object.values(draft.editing).some(Boolean));
+  /** Vrátí do tréninku neodcvičený zbytek plánu: chybějící cviky na konec, u načteného tréninku i chybějící série. */
+  function fill() {
+    const missing = missingExercises().map((planned) => newSlot((personId) => tools(personId, draft.day).planCard(planned)));
+    const completed = (personId, card) => {
+      const planned = isResumed() ? plannedCard(personId, card) : null;
+      return planned ? fillFromPlan(card, planned) : card;
+    };
+    patchCards((cards, personId) => [...cards.map((card) => completed(personId, card)), ...missing.map((makeCard) => makeCard(personId))]);
+  }
   const saveOptions = () => ({ day: draft.day, now: now(), groupId: draft.groupId, removedIds: draft.removedIds });
 
   return {
@@ -87,19 +105,25 @@ export function createWorkout({ store, local, now, today }) {
     canFinish, changeCard,
     subscribe(listener) { listeners = [...listeners, listener]; },
     start: (day, people = [owner()]) => open(day, people, forPeople(people, () => [])),
-    resume(day, people = [owner()]) {
+    resume(day, people = [owner()], options = {}) {
       const saved = forPeople(people, (personId) => tools(personId, day).savedCards());
-      open(day, people, alignCards(saved, people, (personId, card) => tools(personId, day).pickCard(card)));
+      open(day, people, alignCards(saved, people, (personId, card) => tools(personId, day).pickCard(card)), { ...options, isResumed: true });
     },
-    /** Začne podle plánu, nebo do rozpracovaného tréninku doplní chybějící cviky. */
-    startFromPlan(day, people = draft?.people ?? [owner()]) {
-      const lists = draft?.cards ?? forPeople(people, () => []);
-      const missing = missingPlanned(lists[people[0]], tools(people[0], day).plan.exercises)
-        .map((planned) => newSlot((personId) => tools(personId, day).planCard(planned)));
-      const next = forPeople(people, (personId) => [...lists[personId], ...missing.map((makeCard) => makeCard(personId))]);
-      if (draft) patch({ cards: next });
-      else open(day, people, next);
+    /** Pokračování nedokončeného tréninku, klidně začatého na jiném zařízení: hotové série a zbytek plánu. */
+    continueWorkout(day, people = [owner()]) {
+      this.resume(day, people, { isSilent: true });
+      fill();
     },
+    /** Začne podle plánu, nebo do rozpracovaného tréninku doplní, co z plánu chybí. */
+    startFromPlan(day, people = [owner()]) {
+      if (!draft) open(day, people, forPeople(people, () => []), { isSilent: true });
+      fill();
+    },
+    /** Je v plánu něco, co na obrazovce chybí? */
+    hasMissing: () => missingExercises().length > 0 || (isResumed() && draft.people.some((personId) => draft.cards[personId].some((card) => {
+      const planned = plannedCard(personId, card);
+      return Boolean(planned && isMissingSets(card, planned));
+    }))),
     /** Zápis z pole; obrazovku nepřekresluje. */
     edit: (cardId, rowId, change) => changeCard(cardId, (card) => updateRow(card, rowId, { ...change, isSkipped: false }), { isSilent: true }),
     /** position: 'start' | 'end' */
