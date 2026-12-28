@@ -14,7 +14,8 @@ export const DRAFT_KEY = 'gymme-draft';
 
 /*
  * draft = { day, groupId, people: [id v pořadí], cards: { id: [karta] }, rests: { id: konec pauzy }, editing: { id: bool },
- *           chosen: { slot: ručně vybraný člověk }, removedIds: [id odebraných cviků], isResumed: karty vznikly z uloženého tréninku }
+ *           chosen: { slot: ručně vybraný člověk }, removedIds: [id odebraných cviků], isResumed: karty vznikly z uloženého tréninku,
+ *           collapsed: { slot: sbalená karta } }
  * Seznamy karet jsou u všech stejně dlouhé a ve stejném pořadí.
  */
 function readDraft(local, personId) {
@@ -121,6 +122,8 @@ export function createWorkout({ store, local, now, today }) {
     shown: (index) => shownPerson(lanes(index), draft.chosen[draft.cards[draft.people[0]][index].slot], isWaiting),
     show: (index, personId) => patch({ chosen: { ...draft.chosen, [draft.cards[personId][index].slot]: personId } }),
     canFinish, changeCard,
+    isCollapsed: (slot) => Boolean(draft.collapsed?.[slot]),
+    toggleCollapsed: (slot) => patch({ collapsed: { ...draft.collapsed, [slot]: !draft.collapsed?.[slot] } }),
     subscribe(listener) { listeners = [...listeners, listener]; },
     start: (day, people = [owner()]) => open(day, people, forPeople(people, () => [])),
     resume(day, people = [owner()], options = {}) {

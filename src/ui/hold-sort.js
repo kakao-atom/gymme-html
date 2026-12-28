@@ -90,11 +90,12 @@ function lift(list, card, startY) {
   };
 }
 
-/** Podržení `handle` zvedne kartu, puštění zavolá onDrop({ from, to, top }). Přerušené gesto pořadí nemění. */
+/** Podržení `handle` (tlačítka v něm jen s data-hold) zvedne kartu, puštění zavolá onDrop({ from, to, top }). Přerušené gesto pořadí nemění. */
 export function holdToSort(list, { handle, onDrop }) {
   let press = null; // { id, x, y, timer }
   let drag = null;
   let hasDragged = false;
+  let isClickBlocked = false;
   const release = () => {
     clearTimeout(press?.timer);
     press = null;
@@ -102,8 +103,9 @@ export function holdToSort(list, { handle, onDrop }) {
   const isOurs = (event) => press?.id === event.pointerId;
 
   list.addEventListener('pointerdown', (event) => {
+    isClickBlocked = false;
     const header = event.target.closest(handle);
-    if (press || !header || !event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+    if (press || !header || !event.isPrimary || event.button !== 0 || event.target.closest('button:not([data-hold])')) return;
     const { pointerId: id, clientX: x, clientY: y } = event;
     press = { id, x, y, timer: setTimeout(() => {
       if (!list.isConnected) return;
@@ -124,10 +126,16 @@ export function holdToSort(list, { handle, onDrop }) {
     const result = drag.stop();
     drag = null;
     hasDragged = true;
+    isClickBlocked = true;
     onDrop(event.type === 'pointerup' ? result : { ...result, to: result.from });
   };
   list.addEventListener('pointerup', end);
   list.addEventListener('pointercancel', end);
+  // Puštění přesunuté karty není klepnutí na její název.
+  list.addEventListener('click', (event) => {
+    if (isClickBlocked) event.stopPropagation();
+    isClickBlocked = false;
+  }, true);
   // Zvednutá karta drží stránku na místě. Bez zvednutí se posouvá normálně.
   list.addEventListener('touchmove', (event) => { if (drag) event.preventDefault(); }, { passive: false });
   // Šikmé tažení karty nesmí přepnout záložku.

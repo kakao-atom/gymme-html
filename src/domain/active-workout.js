@@ -181,6 +181,10 @@ export function isFilled(row) {
   return hasReps && (row.isWeightOptional || (parseNumber(row.weight) ?? 0) > 0);
 }
 
+/** Odcvičené pracovní série karty jako čísla, pro krátký souhrn. */
+export const doneSets = (card) => card.sets.filter((row) => row.completedAt && !isWarmup(row)).map((row) => (
+  { weight: parseNumber(row.weight) ?? 0, reps: wholeNumber(row.reps), durationSeconds: rowDuration(row) }));
+
 /** Doplní prázdná pole z předvyplnění. */
 export function prefillRow(row, placeholders) {
   const target = parseNumber(placeholders.weight) ?? (row.holdSeconds == null ? row.targetWeight : null);
