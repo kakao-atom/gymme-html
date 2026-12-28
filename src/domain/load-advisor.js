@@ -48,6 +48,7 @@ const TEXTS = {
   easeOff: () => 'Ber to zlehka, zbytečně se přepálíš',
   lastOnly: (kg) => `Minule ${kg} kg`,
   newExercise: () => 'Nová váha – začni lehčeji',
+  target: (kg) => `Cíl ${kg} kg`,
   percentTarget: (kg, percent) => `Cíl ${kg} kg · ${formatPercent(percent)} z 1RM`,
   deload: (kg) => `Deload – lehce ${kg} kg`,
   noLoad: () => '',

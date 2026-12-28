@@ -6,7 +6,7 @@ import { badge, muscleBadge, muted } from '../ui/components.js';
 import { el } from '../ui/dom.js';
 import { muscleIcon } from '../ui/icons.js';
 
-const ADVICE_CLASS = { pushUp: 'accent', percentTarget: 'accent', easeOff: 'warning' };
+const ADVICE_CLASS = { pushUp: 'accent', target: 'accent', percentTarget: 'accent', easeOff: 'warning' };
 
 export function planDayHeader(day, { isCompact = false } = {}) {
   const phase = PHASES[day.phase];
@@ -23,10 +23,11 @@ export function planDayHeader(day, { isCompact = false } = {}) {
 
 export function loadHint(hint, note = '') {
   const advice = hint ? adviceText(hint.advice) : '';
-  if (!hint?.lastText && !advice && !note) return null;
+  if (!hint?.lastText && !hint?.tipText && !advice && !note) return null;
   return el('div', { className: 'load-hint' },
     hint?.lastText ? muted(hint.lastText) : null,
     advice ? el('p', { className: `strong ${ADVICE_CLASS[hint.advice.kind] ?? 'muted'}`, textContent: advice }) : null,
+    hint?.tipText ? muted(hint.tipText) : null,
     note ? el('p', { className: 'strong note', textContent: note }) : null);
 }
 

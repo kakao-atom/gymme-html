@@ -9,7 +9,8 @@ export const readinessOn = (state, day) => state.readiness.find((item) => item.d
 /** Vstupy pro doporučení vah. Připravenost platí jen pro dnešek a jen když není skrytá. */
 export function planningContext(state, day, today) {
   return {
-    date: day, sessions: state.sessions, manualMaxes: state.oneRepMax, readiness: FEATURES.readiness && day === today ? readinessOn(state, today) : null };
+    date: day, sessions: state.sessions, manualMaxes: state.oneRepMax, weightTargets: state.weightTargets, weightTips: state.weightTips,
+    readiness: FEATURES.readiness && day === today ? readinessOn(state, today) : null };
 }
 
 /** Rozpracovaný trénink skládaný nad stavem appky: plán dne, doporučení a karty. */

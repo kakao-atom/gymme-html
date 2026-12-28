@@ -8,6 +8,7 @@ import { nextLoad } from './load-grid.js';
 import { isBodyweight, leadingNumber, resolvedSetPlan, restAfter, sideLabel, workingRepsTargets } from './plan.js';
 import { holdLabel, REST_SECONDS } from './rest.js';
 import { planAdvice, targetWeights } from './weight-planner.js';
+import { weightTip } from './weight-targets.js';
 import { calc1RM, displaySets, isHold, isWarmup } from './workout.js';
 
 /** Hodnota do pole s českou čárkou, bez zaokrouhlení. */
@@ -32,9 +33,11 @@ export function exerciseHint({ name, planned, phase, context }) {
   const advice = planned
     ? planAdvice(planned, phase, context)
     : readinessAdvice(last, { readiness: context.readiness, repsTargets: [], next: last ? nextLoad(last.weight, name) : null });
+  const tip = planned ? weightTip(name, phase, context) : null;
   const [, month, day] = (last?.date ?? '').split('-').map(Number);
   return {
     lastText: last ? `Minule (${day}. ${month}.): ${performanceSummary(last)}` : null,
+    tipText: tip === null ? null : `Doporučení: ${formatWeight(tip)} kg`,
     advice, placeholderWeight: suggestedWeight(advice, last), lastSets: last?.sets ?? [],
     repsTargets: planned ? workingRepsTargets(planned) : [], targetWeights: planned ? targetWeights(planned, phase, context) : [],
   };

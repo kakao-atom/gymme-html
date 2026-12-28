@@ -76,6 +76,12 @@ const byEvent = (item) => `${byDay(item)}|${item.type}|${item.metadata ?? ''}`;
 /** Cviky a řádky knihovny se stejným názvem založené na dvou místech: zůstane ten z tabulky. */
 const uniqueNames = (items) => items.filter((item, index) => items.findIndex((other) => other.name === item.name) === index);
 
+/** Cílové váhy jsou nepovinné; úprava jednoho cviku nepřepíše ostatní. */
+function mergeTargets(base, local, remote, pick) {
+  if (!local && !remote) return {};
+  return { weightTargets: mergeMap(base, local, remote, (old, mine, theirs) => mergeMap(old, mine, theirs, pick)) };
+}
+
 function mergePersonal(base, local, remote, pick) {
   const list = (key, resolve) => mergeList(base?.[key], local[key], remote[key], resolve);
   const sides = (key) => [base?.[key], local[key], remote[key]];
@@ -87,6 +93,7 @@ function mergePersonal(base, local, remote, pick) {
     scoreEvents: foldTwins(list('scoreEvents', pick), sides('scoreEvents'), byEvent, (a) => a),
     oneRepMax: mergeMap(base?.oneRepMax, local.oneRepMax, remote.oneRepMax, (old, mine, theirs) => mergeMap(old, mine, theirs, pick)),
     healthBaseline: mergeMap(base?.healthBaseline, local.healthBaseline, remote.healthBaseline, pick),
+    ...mergeTargets(base?.weightTargets, local.weightTargets, remote.weightTargets, pick),
   };
 }
 
@@ -136,7 +143,8 @@ export function connectStates(local, remote, now = new Date()) {
   const people = [...remote.people, ...added];
   const kept = new Set(people.map((person) => person.id));
   const onlyKept = (map) => Object.fromEntries(Object.entries(map).filter(([personId]) => kept.has(personId)));
-  const mine = { ...local, oneRepMax: onlyKept(local.oneRepMax), healthBaseline: onlyKept(local.healthBaseline) };
+  const mine = { ...local, oneRepMax: onlyKept(local.oneRepMax), healthBaseline: onlyKept(local.healthBaseline),
+    ...(local.weightTargets ? { weightTargets: onlyKept(local.weightTargets) } : {}) };
   const isLocalNewer = isLater(local.meta.updatedAt, remote.meta.updatedAt);
   const pick = (_, a, b) => (isLocalNewer ? a : b);
   const merged = {
