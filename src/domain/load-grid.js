@@ -1,7 +1,7 @@
 // Váhy, které jdou v posilovně opravdu naložit. Web se tu záměrně liší od iOS (tam krok 2,5 nebo 1 kg podle partie).
 const TOLERANCE = 1e-6;
-/** Od téhle váhy mají kladky větší krok. */
-const CABLE_LIMIT_KG = 50;
+/** Od téhle váhy mají kladky a stroje větší krok. */
+const STACK_LIMIT_KG = 50;
 const PAIR_OF_BIG_PLATES = 5; // 2,5 kg na každou stranu
 const PAIR_OF_SMALL_PLATES = 3; // 1,5 kg na každou stranu
 
@@ -14,14 +14,13 @@ const barbell = (bar) => (weight) => {
   const big = floorTo(plates, PAIR_OF_BIG_PLATES);
   return bar + big + (plates - big + TOLERANCE >= PAIR_OF_SMALL_PLATES ? PAIR_OF_SMALL_PLATES : 0);
 };
-const cable = (weight) => stepped(weight + TOLERANCE >= CABLE_LIMIT_KG ? 5 : 2.5)(weight);
+const stack = (weight) => stepped(weight + TOLERANCE >= STACK_LIMIT_KG ? 5 : 2.5)(weight);
 
 const DEFAULT_GRID = stepped(2.5);
 // Rozhoduje první shoda s podskupinou cviku.
 const GRIDS = [
   [/\bEZ\b/, barbell(8)],
-  [/kladk|lano/i, cable],
-  [/stroj|skotovka/i, stepped(5)],
+  [/kladk|lano|stroj|skotovka/i, stack],
   [/jednoruč/i, stepped(2.5)],
   [/obouruč|multipres/i, barbell(20)],
 ];

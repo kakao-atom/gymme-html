@@ -22,7 +22,8 @@ test('jednoručky jdou po 2,5 kg', () => {
   assert.equal(roundLoad(13.8, 'Upažování · Jednoruč'), 12.5);
 });
 
-test('stroj jde po 5 kg', () => {
+test('stroj má stejné váhy jako kladky', () => {
+  assert.deepEqual(climb('Leg press · Stroj', 45, 4), [45, 47.5, 50, 55, 60]);
   assert.equal(nextLoad(50, 'Leg press · Stroj'), 55);
   assert.equal(roundLoad(64, 'Leg press · Stroj'), 60);
 });
