@@ -21,9 +21,75 @@ Webová verze Gymme v jednom HTML souboru. Nativní iOS verze je archiv v repu [
 - `src/seed/` – katalog, knihovna cviků, výchozí program
 - `src/ui/`, `src/views/` – komponenty a obrazovky
 - `apps-script/Code.gs` – backend pro Google Sheets
-- `tools/` – sestavení a převod dat z iOS
+- `tools/` – sestavení, změny plánu z počítače (`plan.mjs`) a převod dat z iOS
 
 ## Příkazy
 
 - `npm test` – testy (`node --test`)
 - `npm run build` – sestaví `dist/gymme.html`
+- `node --env-file=.env.local tools/plan.mjs show [týden] [den 1–7]` – vypíše aktuální plán
+
+## Změny cviků a sérií z chatu
+
+Aktuální plán žije v Google tabulce (list „Stav“), ne v kódu. `src/seed/` je jen výchozí plán pro prázdnou appku, jeho úprava se u nikoho neprojeví. Změna plánu proto nepotřebuje commit ani nasazení.
+
+### Postup
+
+1. Vypiš, co v plánu je: `tools/plan.mjs show 2 1` = 2. týden, pondělí. Čti vždy čerstvý stav, plán jde měnit i v telefonu.
+2. Když ze zadání neplyne, kterých týdnů se změna týká, zeptej se. Stejný cvik bývá ve více týdnech s jiným počtem sérií podle fáze.
+3. Napiš změnu do `zmena.local.mjs` (soubory `*.local.*` git ignoruje).
+4. Spusť ji nanečisto: `node --env-file=.env.local tools/plan.mjs apply zmena.local.mjs`. Ukaž uživateli rozdíl a počkej na jeho souhlas.
+5. Po souhlasu stejný příkaz s `--live`. Nástroj uloží zálohu `zaloha-planu-*.local.json`, zapíše a zpětně ověří.
+6. Po ověření smaž `zmena.local.mjs`. Uživateli řekni, že telefon si změnu vezme při příštím otevření appky. Rozdělaný trénink zůstane podle starého plánu.
+
+Chyba „Tabulku mezitím změnilo jiné zařízení“ = nic se nezapsalo, spusť příkaz znovu od kroku 4.
+
+### Soubor se změnou
+
+Exportuje funkci `(state, nástroje) => nový stav`. K dispozici jsou `changePlan`, `setWorkingSets`, `planNew`, `newSet` a všechno z `src/domain/plan.js`, `program-edit.js` a `catalog.js`. Nikdy neměň předaný stav, vracej nový.
+
+`changePlan(state, kde, změna)`: `kde` = `{ name, week, weekday, phase }`, nic z toho není povinné. Týdny a dny se počítají od 1, pondělí = 1. Název musí sedět přesně s výpisem. Změna vrátí upravený cvik, pole cviků (přidání), nebo `[]` (odebrání).
+
+```js
+// 4 pracovní série místo současných, jen ve fázi objem (rozehřátí a drop série zůstanou)
+export default (state, { changePlan, setWorkingSets }) => (
+  changePlan(state, { name: 'Upažování · Jednoruč', phase: 'volume' }, (e) => setWorkingSets(e, 4)));
+```
+
+```js
+// výměna cviku ve všech týdnech: série, pauzy a supersérie zůstanou
+export default (state, { changePlan, planNew }) => {
+  const cvik = planNew(state, { category: 'Triceps', subgroup: 'Kladky', modifiers: ['Lano'], muscleGroup: 'Triceps' });
+  return changePlan(cvik.state, { name: 'Triceps · Obouruč · Skullcrusher' }, cvik.replace);
+};
+```
+
+```js
+// přidání cviku za jiný, 2. týden v pondělí
+export default (state, { changePlan, planNew, newSet }) => {
+  const cvik = planNew(state, { category: 'Biceps', subgroup: 'Jednoruč', modifiers: ['Kladivový'], muscleGroup: 'Biceps' });
+  const serie = [newSet('T', { reps: '10-12' }), newSet('T', { reps: '10-12', restSeconds: 0 }), newSet('D')];
+  return changePlan(cvik.state, { name: 'Upažování · Jednoruč', week: 2, weekday: 1 },
+    (e) => [e, cvik.create(serie, { role: 'tertiary', defaultRestSeconds: 45 })]);
+};
+```
+
+```js
+// opakování a pauza u těžkých sérií, výdrže na čas zůstanou
+export default (state, { changePlan, applySetPlan }) => (
+  changePlan(state, { name: 'Upažování · Jednoruč', week: 3 }, (e) => applySetPlan(e, e.setPlan.map((set) => (
+    set.type === 'T' && set.holdSeconds === null ? { ...set, reps: '12-15', restSeconds: 60 } : set)))));
+```
+
+### Co hlídat
+
+- **Názvy** mají tvar „Kategorie · Podskupina · Modifikátory“. Před založením nového cviku se podívej, jestli už neexistuje. „Jednoruč“ v názvu znamená váhu jedné činky a dvojnásobnou nazvedanou váhu, proto ho nepřidávej ani neubírej kvůli popisku.
+- **Typy sérií:** `R` rozehřátí, `T` těžká, `L` lehká, `D` drop. Opakování jsou text (`'8-10'`). Série měň přes `applySetPlan` nebo `setWorkingSets`, aby seděl souhrn.
+- **Drop série** jde hned po předchozí, ta má `restSeconds: 0`.
+- **Supersérie:** cviky vedle sebe se stejným `supersetID`, první má pauzu 0. Spojuje a rozpojuje je `linkSuperset`. Při odebrání jednoho z dvojice druhému zruš `supersetID` a vrať pauzu.
+- **Fáze** (`technique`, `volume`, `strength`, `deload`): objem má sérií nejvíc, deload zhruba o 40 % méně. Po přidání sérií odhadni délku tréninku, má se vejít do 2 hodin.
+- **Cílové váhy** (`state.weightTargets[člověk][cvik][fáze] = { weights, setOn }`) platí pro přesný název cviku. Při výměně cviku navrhni nové podle historie, `setOn` = dnešní datum. Kroky vah určuje `src/domain/load-grid.js`.
+- **Historie:** nástroj odmítne změnu tréninků, měření i nastavení. Přejmenování položky katalogu mění i historii, dělá se proto v appce (editor katalogu).
+- **Listy v tabulce ručně neupravuj.** Appka čte jen „Stav“, ostatní listy jsou přehled a při další synchronizaci se přepíšou.
+- **Do repozitáře** nepatří konkrétní váhy, zálohy ani soubor se změnou.
+- **Vrácení změny:** ze zálohy vezmi jen `program`, `catalog`, `exercises`, `aliases` a `weightTargets` a zapiš je novou změnou. Celý starý stav nevracej, přišlo by se o mezitím zapsané tréninky.

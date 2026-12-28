@@ -4,9 +4,11 @@ import { dayOf } from './core/dates.js';
 import { openDb } from './core/idb.js';
 import { parseState } from './core/state.js';
 import { createAutosave, createStorage, MIRROR_KEY } from './core/storage.js';
+import { openSetupLink, readSetupLink } from './core/setup-link.js';
 import { createStore } from './core/store.js';
 import { createSyncEngine } from './core/sync-engine.js';
 import { isNewer } from './core/sync.js';
+import { activePeople } from './domain/people.js';
 import { createSeedState } from './seed/seed-state.js';
 import { jumpOnEnter } from './ui/keyboard.js';
 import { toast } from './ui/sheet.js';
@@ -37,7 +39,7 @@ const data = {
   ...actions, engine,
   async connect(connection) {
     const isDone = await actions.connect(engine, connection);
-    if (isDone) openDeviceOwner(app);
+    if (isDone && activePeople(store.get()).length > 1) openDeviceOwner(app);
     return isDone;
   },
   importFile: (file) => actions.importFile(file, engine),
@@ -88,6 +90,13 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-if (!store.get().settings.hasSeenOnboarding) startOnboarding();
-engine.start();
+/** Otevření soukromého odkazu: tabulka se připojí sama. */
+const connectFromLink = () => openSetupLink({
+  hash: window.location.hash, sync: store.get().settings.sync, connect: data.connect, notify: (text) => toast(text, true),
+  clear: () => window.history.replaceState(null, '', window.location.pathname + window.location.search) });
+window.addEventListener('hashchange', connectFromLink);
+
+if (readSetupLink(window.location.hash)) app.updateSettings({ hasSeenOnboarding: true });
+else if (!store.get().settings.hasSeenOnboarding) startOnboarding();
+engine.start().then(connectFromLink);
 navigator.storage?.persist?.().then((isGranted) => { isPersistent = isGranted; }).catch((error) => console.warn('Trvalé úložiště se nepovolilo', error));
