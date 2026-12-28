@@ -15,7 +15,10 @@ function spotRect(spot, tab) {
   const column = document.querySelector('.content').getBoundingClientRect();
   const area = { left: column.left + PADDING, width: Math.min(width, column.width) - PADDING * 2 };
   if (spot === 'top') return { ...area, top: HEADER, height: height * 0.3 };
-  if (spot === 'middle') return { ...area, top: HEADER + height * 0.3 + 8, height: height * 0.28 };
+  if (spot === 'plan') {
+    const { top } = document.querySelector('#plan-card').getBoundingClientRect();
+    return { ...area, top, height: document.querySelector('.tab-bar').getBoundingClientRect().top - GAP - top };
+  }
   return null;
 }
 

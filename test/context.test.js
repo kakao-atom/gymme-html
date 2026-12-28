@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEmptyState } from '../src/core/state.js';
-import { dayTools, readinessOn } from '../src/domain/context.js';
+import { dayTools, planningContext, readinessOn } from '../src/domain/context.js';
 import { newExercise, restDay } from '../src/domain/plan.js';
 import { history } from './support/builders.js';
 
@@ -22,4 +22,8 @@ test('nástroje dne: plán, nápověda z minula a uložené karty s čárkou', (
   assert.deepEqual(tools.plan.exercises.map((exercise) => exercise.name), ['Dřep']);
   assert.match(JSON.stringify(tools.hintFor(day.exercises[0])), /21\. 12\./);
   assert.equal(tools.savedCards()[0].sets[0].weight, '82,25');
+});
+
+test('skrytá připravenost do doporučení vah nemluví', () => {
+  assert.equal(planningContext(state, TODAY, TODAY).readiness, null);
 });

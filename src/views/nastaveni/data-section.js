@@ -1,5 +1,6 @@
 // Nastavení → Data a Synchronizace: export, import, uložená kopie appky a spojení s Google tabulkou.
 import { formatDay } from '../../core/dates.js';
+import { FEATURES } from '../../core/features.js';
 import { exportJson, offlineCopy } from '../../core/export.js';
 import { summarize } from '../../core/state.js';
 import { button, card, field, muted, row, spacer, textInput } from '../../ui/components.js';
@@ -8,7 +9,7 @@ import { formatDateTime, formatTime } from '../../ui/format.js';
 import { saveFile } from '../../ui/save-file.js';
 import { ask, openSheet, toast } from '../../ui/sheet.js';
 
-const ROWS = [['sessions', 'Tréninky'], ['sets', 'Série'], ['bodyStats', 'Tělesné záznamy'], ['readiness', 'Připravenost'], ['exercises', 'Cviky v knihovně']];
+const ROWS = [['sessions', 'Tréninky'], ['sets', 'Série'], ['bodyStats', 'Tělesné záznamy'], ...(FEATURES.readiness ? [['readiness', 'Připravenost']] : []), ['exercises', 'Cviky v knihovně']];
 
 /** Akce s hlášením chyby přímo uživateli. */
 const guarded = (action) => async (...args) => {

@@ -4,13 +4,14 @@ import { newId } from '../core/ids.js';
 import { comboOf } from './catalog.js';
 import { formatWeight, parseNumber } from './format.js';
 import { lastPerformance, performanceSummary, readinessAdvice, suggestedWeight } from './load-advisor.js';
+import { nextLoad } from './load-grid.js';
 import { isBodyweight, leadingNumber, resolvedSetPlan, restAfter, sideLabel, workingRepsTargets } from './plan.js';
 import { holdLabel, REST_SECONDS } from './rest.js';
-import { planAdvice, targetWeights, weightStep } from './weight-planner.js';
+import { planAdvice, targetWeights } from './weight-planner.js';
+import { calc1RM, displaySets, isHold, isWarmup } from './workout.js';
 
 /** Hodnota do pole s českou čárkou, bez zaokrouhlení. */
 const decimalText = (value) => String(value).replace('.', ',');
-import { calc1RM, displaySets, isHold, isWarmup } from './workout.js';
 
 const newRow = (over = {}) => ({
   id: newId(), setType: 'T', tag: 'normal', reps: '', weight: '', duration: '', targetReps: null, targetWeight: null,
@@ -26,11 +27,11 @@ const newCard = (over) => ({
 // --- Doporučení ---
 
 /** Minulý výkon a doporučení váhy pro cvik; planned = null u volně přidaného cviku. */
-export function exerciseHint({ name, muscleGroup, planned, phase, context }) {
+export function exerciseHint({ name, planned, phase, context }) {
   const last = lastPerformance(name, context.date, context.sessions);
   const advice = planned
     ? planAdvice(planned, phase, context)
-    : readinessAdvice(last, { readiness: context.readiness, minReps: null, step: weightStep(muscleGroup) });
+    : readinessAdvice(last, { readiness: context.readiness, repsTargets: [], next: last ? nextLoad(last.weight, name) : null });
   const [, month, day] = (last?.date ?? '').split('-').map(Number);
   return {
     lastText: last ? `Minule (${day}. ${month}.): ${performanceSummary(last)}` : null,

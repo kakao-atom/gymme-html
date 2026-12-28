@@ -1,14 +1,15 @@
 // Zdroj: Gymme/Views/WorkoutTab/WorkoutView+Actions.swift (plannerContext, addExercise)
+import { FEATURES } from '../core/features.js';
 import { cardFromEntry, cardFromPick, cardFromPlan, exerciseHint } from './active-workout.js';
 import { createResolver } from './plan.js';
 import { sessionOn, sortedEntries } from './workout.js';
 
 export const readinessOn = (state, day) => state.readiness.find((item) => item.date === day) ?? null;
 
-/** Vstupy pro doporučení vah. Připravenost platí jen pro dnešek. */
+/** Vstupy pro doporučení vah. Připravenost platí jen pro dnešek a jen když není skrytá. */
 export function planningContext(state, day, today) {
   return {
-    date: day, sessions: state.sessions, manualMaxes: state.oneRepMax, readiness: day === today ? readinessOn(state, today) : null };
+    date: day, sessions: state.sessions, manualMaxes: state.oneRepMax, readiness: FEATURES.readiness && day === today ? readinessOn(state, today) : null };
 }
 
 /** Rozpracovaný trénink skládaný nad stavem appky: plán dne, doporučení a karty. */

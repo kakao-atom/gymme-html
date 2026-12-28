@@ -58,9 +58,8 @@ export function createWorkout({ store, local, now, today }) {
     },
     /** Zápis z pole; obrazovku nepřekresluje. */
     edit: (cardId, rowId, change) => changeCard(cardId, (card) => updateRow(card, rowId, change), { isSilent: true }),
-    addExercise(pick) {
-      patch({ cards: insertCard(draft.cards, tools(draft.day).pickCard(pick), store.get().settings.exerciseInsertPosition) });
-    },
+    /** position: 'start' | 'end' */
+    addExercise: (pick, position = 'end') => patch({ cards: insertCard(draft.cards, tools(draft.day).pickCard(pick), position) }),
     swapExercise: (cardId, pick) => changeCard(cardId, (card) => replaceExercise(card, pick, tools(draft.day).hintFor(pick))),
     removeCard: (cardId) => patch({ cards: draft.cards.filter((card) => card.id !== cardId) }),
     move: (from, to) => patch({ cards: moveCard(draft.cards, from, to) }),

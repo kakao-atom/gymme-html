@@ -23,24 +23,6 @@ export function onSwipe(node, handler) {
   }, { passive: true });
 }
 
-const HOLD_MOVE_TOLERANCE_PX = 10;
-
-/** Podržení prstu; pohyb (posouvání stránky) ho zruší. */
-export function onLongPress(node, milliseconds, handler) {
-  let timer = null;
-  let start = null;
-  const cancel = () => clearTimeout(timer);
-  node.addEventListener('pointerdown', (event) => {
-    if (event.target.closest('button')) return;
-    start = { x: event.clientX, y: event.clientY };
-    timer = setTimeout(handler, milliseconds);
-  });
-  node.addEventListener('pointermove', (event) => {
-    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > HOLD_MOVE_TOLERANCE_PX) cancel();
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => node.addEventListener(type, cancel));
-}
-
 /** Pořadí, na které se má přesunout řádek přetažený o `offset` pixelů. */
 export const dropIndex = (from, offset, rowHeight, count) => (
   Math.min(count - 1, Math.max(0, from + Math.round(offset / rowHeight))));

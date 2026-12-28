@@ -4,7 +4,6 @@ import { formatPercent } from './training.js';
 import { strengthSets } from './workout.js';
 
 export { formatWeight };
-export const BIG_MUSCLES = new Set(['Nohy', 'Záda', 'Prsa', 'Zadní stehna', 'Hýždě']);
 
 /** Poslední odcvičený výkon cviku před daným dnem; `include` může vybrat jen některé záznamy. */
 export function lastPerformance(exerciseName, day, sessions, include = () => true) {
@@ -22,17 +21,21 @@ export function lastPerformance(exerciseName, day, sessions, include = () => tru
 export const performanceSummary = ({ sets }) => sets.map((set) => `${formatWeight(set.weight)} × ${set.reps}`).join(', ');
 
 /**
- * Doporučení podle dnešní připravenosti.
- * readiness: { band, score }, null = chybí, záporné skóre = teprve se sbírá normál.
+ * Doporučení podle splněných opakování a dnešní připravenosti.
+ * readiness: { band, score }, null = chybí, záporné skóre = teprve se sbírá normál. Pak rozhodují jen opakování.
+ * repsTargets: plánovaná opakování sérií v pořadí, prázdné u cviku mimo plán.
+ * next: nejbližší vyšší váha, null = teď nezvyšovat.
  */
-export function readinessAdvice(last, { readiness, minReps, step }) {
+export function readinessAdvice(last, { readiness, repsTargets, next }) {
   if (!last || last.weight <= 0) return { kind: 'newExercise' };
   const { weight } = last;
-  if (!readiness || readiness.score < 0) return { kind: 'lastOnly', weight };
-  if (readiness.band === 'medium') return { kind: 'hold', weight };
-  if (readiness.band === 'low') return { kind: 'easeOff' };
-  const isAllDone = last.sets.every((set) => set.reps >= (minReps ?? 0));
-  return isAllDone ? { kind: 'pushUp', weight: weight + step } : { kind: 'holdFinishReps', weight };
+  if (next === null) return { kind: 'lastOnly', weight };
+  const isKnown = readiness && readiness.score >= 0;
+  if (!isKnown && !repsTargets.some((target) => target !== null)) return { kind: 'lastOnly', weight };
+  if (isKnown && readiness.band === 'medium') return { kind: 'hold', weight };
+  if (isKnown && readiness.band === 'low') return { kind: 'easeOff' };
+  const isAllDone = repsTargets.every((target, index) => (last.sets[index]?.reps ?? 0) >= (target ?? 1));
+  return isAllDone ? { kind: 'pushUp', weight: next } : { kind: 'holdFinishReps', weight };
 }
 
 /** Váha k předvyplnění do pole série. */

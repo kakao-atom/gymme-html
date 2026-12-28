@@ -1,14 +1,14 @@
 // Zdroj: Gymme/Services/WeightPlanner.swift
 import { addDays } from '../core/dates.js';
-import { BIG_MUSCLES, lastPerformance, readinessAdvice, suggestedWeight } from './load-advisor.js';
-import { isBodyweight, leadingNumber, minReps as exerciseMinReps, resolvedSetPlan, workingPlan } from './plan.js';
+import { lastPerformance, readinessAdvice, suggestedWeight } from './load-advisor.js';
+import { nextLoad, roundLoad } from './load-grid.js';
+import { isBodyweight, leadingNumber, resolvedSetPlan, workingPlan } from './plan.js';
 import { isWarmup } from './workout.js';
 
 // Okno pro odhad maxima; když je prázdné, zkusí se delší.
 const WINDOWS_DAYS = [56, 365];
 const MAX_REPS_FOR_ESTIMATE = 10;
 const DELOAD_FACTOR = 0.9;
-const FLOAT_TOLERANCE = 1e-6;
 
 const epley = (weight, reps) => weight * (1 + reps / 30);
 const isWorking = (set) => !isWarmup(set) && (set.setType === 'T' || set.setType === 'L');
@@ -48,17 +48,7 @@ export function estimated1RM(exerciseName, { date, sessions, manualMaxes }) {
   return manual > 0 ? manual : estimate(exerciseName, date, sessions)?.value ?? null;
 }
 
-/** Krok vah: 2,5 kg u velkých partií a obouručky na ramena, jinak 1 kg. */
-export function weightStep(muscleGroup, exerciseName = '') {
-  return BIG_MUSCLES.has(muscleGroup) || (muscleGroup === 'Ramena' && exerciseName.includes('Obouruč')) ? 2.5 : 1;
-}
-
-export function roundDown(weight, muscleGroup, exerciseName = '') {
-  const step = weightStep(muscleGroup, exerciseName);
-  return Math.floor(weight / step + FLOAT_TOLERANCE) * step;
-}
-
-const roundFor = (weight, exercise) => roundDown(weight, exercise.muscleGroup, exercise.name);
+const roundFor = (weight, exercise) => roundLoad(weight, exercise.name);
 
 /** Poslední výkon mimo deload × 0,9, dolů na krok. */
 function deloadTarget(exercise, { date, sessions }) {
@@ -74,13 +64,16 @@ function percentTarget(set, exercise, phase, context) {
   return cap === null ? weight : Math.min(weight, cap);
 }
 
-/** Stejná fáze → postup podle připravenosti; jiná fáze → jen minulá váha, bez zvyšování. */
-function progression(exercise, phase, minReps, { date, sessions, readiness }) {
-  const step = weightStep(exercise.muscleGroup, exercise.name);
+/** Plánovaná opakování pracovních sérií; null u sérií bez čísla (AMRAP). */
+const strengthTargets = (exercise) => workingPlan(exercise).filter((set) => set.holdSeconds == null).map((set) => leadingNumber(set.reps));
+
+/** Stejná fáze → postup podle splněných opakování (a připravenosti); jiná fáze → jen minulá váha, bez zvyšování. */
+function progression(exercise, phase, { date, sessions, readiness }) {
   const samePhase = phase && lastPerformance(exercise.name, date, sessions, (entry) => entry.phase === phase);
   const last = samePhase || lastPerformance(exercise.name, date, sessions);
-  const canAdvance = samePhase || !phase;
-  const advice = readinessAdvice(last, { readiness: canAdvance ? readiness : null, minReps, step });
+  const canAdvance = Boolean(samePhase || !phase) && !isBodyweight(exercise);
+  const advice = readinessAdvice(last, {
+    readiness, repsTargets: strengthTargets(exercise), next: canAdvance && last ? nextLoad(last.weight, exercise.name) : null });
   return { advice, target: suggestedWeight(advice, last) };
 }
 
@@ -90,7 +83,7 @@ export function setTarget(set, exercise, phase, context) {
   if (set.percent1RM) return percentTarget(set, exercise, phase, context);
   if (phase === 'deload') return deloadTarget(exercise, context);
   if (set.type === 'L' || set.type === 'D') return null;
-  return progression(exercise, phase, leadingNumber(set.reps), context).target;
+  return progression(exercise, phase, context).target;
 }
 
 export const targetWeights = (exercise, phase, context) => (
@@ -111,7 +104,6 @@ export function planAdvice(exercise, phase, context) {
     const weight = deloadTarget(exercise, context);
     return weight === null ? unknown : { kind: 'deload', weight };
   }
-  const reps = leadingNumber(working.find((set) => set.type === 'T')?.reps) ?? exerciseMinReps(exercise);
-  const { advice } = progression(exercise, phase, reps, context);
+  const { advice } = progression(exercise, phase, context);
   return advice.kind === 'newExercise' ? unknown : advice;
 }

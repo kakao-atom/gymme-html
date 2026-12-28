@@ -123,12 +123,13 @@ test('doplnění z plánu přidá jen chybějící cviky', () => {
   assert.deepEqual(workout.get().cards.map((card) => card.name), ['Dřep', 'Tlaky']);
 });
 
-test('nový cvik jde na začátek, když je to tak nastavené', () => {
+test('nový cvik se vloží na zvolený konec, uložená pozice z editoru programu nerozhoduje', () => {
   const { workout, store } = setup();
   store.update((state) => ({ ...state, settings: { ...state.settings, exerciseInsertPosition: 'start' } }));
   workout.startFromPlan(DAY);
-  workout.addExercise({ name: 'Dřep', muscleGroup: 'Nohy', combo: null });
-  assert.equal(workout.get().cards[0].name, 'Dřep');
+  workout.addExercise({ name: 'Dřep', muscleGroup: 'Nohy', combo: null }, 'end');
+  workout.addExercise({ name: 'Lýtka', muscleGroup: 'Lýtka', combo: null }, 'start');
+  assert.deepEqual(workout.get().cards.map((card) => card.name), ['Lýtka', 'Tlaky', 'Dřep']);
 });
 
 test('psaní do pole je tiché, ostatní změny obrazovku překreslí', () => {
