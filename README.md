@@ -27,6 +27,6 @@ Výstup je jediný soubor `dist/gymme.html`, který funguje i offline. Každý p
 
 ### Nová verze skriptu
 
-Když Nastavení → Google tabulka hlásí starší skript: v tabulce otevři Rozšíření → Apps Script, nahraď celý kód obsahem `apps-script/Code.gs` a ulož. Pak Nasadit → Spravovat nasazení → tužka → Verze: Nová verze → Nasadit. Adresa i token zůstanou stejné.
+Když Nastavení → Google tabulka hlásí starší skript: na [script.google.com](https://script.google.com) otevři projekt skriptu (když vznikl přímo z tabulky, je v ní pod Rozšíření → Apps Script), nahraď celý kód obsahem `apps-script/Code.gs` a ulož. Pak Nasadit → Spravovat nasazení → tužka → Verze: Nová verze → Nasadit. Adresa i token zůstanou stejné.
 
 Zálohu jde kdykoli uložit v Nastavení → Data.
