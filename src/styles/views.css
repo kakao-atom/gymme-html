@@ -52,15 +52,17 @@
 .stars { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(5, 1fr); }
 .stars button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--field-border); font-size: 1.6rem; line-height: 1; }
 .stars button.on { color: #facc15; }
-.effort-row { display: grid; gap: .3rem; padding: .4rem 0; }
-.efforts { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
-.efforts button { min-height: 2.5rem; border: 1.5px solid var(--field-border); border-radius: .4rem; background: none; }
-.efforts button.on { border-color: var(--effort); background: var(--effort); }
-.efforts:has(:nth-child(1)[aria-pressed="true"]) { --effort: #34c759; }
-.efforts:has(:nth-child(2)[aria-pressed="true"]) { --effort: #a3d977; }
-.efforts:has(:nth-child(3)[aria-pressed="true"]) { --effort: #facc15; }
-.efforts:has(:nth-child(4)[aria-pressed="true"]) { --effort: #f97316; }
-.efforts:has(:nth-child(5)[aria-pressed="true"]) { --effort: #ef4444; }
+/* Políčka jsou nízká, klepnout jde i kousek nad a pod ně. */
+.effort-row { padding: .35rem 0 0; }
+.efforts { display: grid; grid-template-columns: repeat(5, 1fr); }
+.efforts button { display: grid; align-items: center; min-height: 2.25rem; padding: 0 .15rem; border: 0; background: none; }
+.efforts button::before { content: ''; height: .6rem; border-radius: .2rem; background: var(--effort); opacity: .22; }
+.efforts button.on::before { opacity: 1; }
+.efforts :nth-child(1) { --effort: #34c759; }
+.efforts :nth-child(2) { --effort: #a4cc3a; }
+.efforts :nth-child(3) { --effort: #f5b81f; }
+.efforts :nth-child(4) { --effort: #ee6320; }
+.efforts :nth-child(5) { --effort: #c4001a; }
 .rating-badge { min-height: 1.75rem; padding: 0 .5rem; border: 1px solid var(--field-border); border-radius: 1rem; background: none; color: var(--text); font-size: .8rem; }
 .link.rated { display: grid; gap: .15rem; width: 100%; padding: .5rem 0; border-bottom: 1px solid var(--border); }
 .estimate:empty { display: none; }

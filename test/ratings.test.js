@@ -4,9 +4,10 @@ import { connectStates, mergeStates } from '../src/core/merge.js';
 import { createEmptyState } from '../src/core/state.js';
 import { createStore } from '../src/core/store.js';
 import { validateState } from '../src/core/validate.js';
+import { addWorkingRow } from '../src/domain/active-workout.js';
 import { renameReferences } from '../src/domain/catalog.js';
 import { newExercise, newSet, restDay } from '../src/domain/plan.js';
-import { lastEffort, needsFeedback, ratingList, ratingOf, setRating, showsRating } from '../src/domain/ratings.js';
+import { isCardDone, lastEffort, needsFeedback, ratingList, ratingOf, setRating, showsRating } from '../src/domain/ratings.js';
 import { createWorkout } from '../src/views/trenink/workout.js';
 import { mergePhone } from '../tools/ios-export/upload.mjs';
 import { describePlan } from '../tools/plan.mjs';
@@ -83,6 +84,16 @@ test('hvězdičky se nabídnou po poslední sérii a po potvrzení už ne, ani p
   workout.toggleRating(card().id);
   assert.equal(shows(), true);
   assert.deepEqual(workout.rating(card().id), RATING);
+});
+
+test('náročnost se ukáže až po celém cviku a po přidání série zase zmizí', () => {
+  const { workout, card, complete } = setup();
+  complete(0);
+  assert.equal(isCardDone(card()), false);
+  complete(1);
+  assert.equal(isCardDone(card()), true);
+  workout.changeCard(card().id, addWorkingRow);
+  assert.equal(isCardDone(card()), false);
 });
 
 test('potvrzení bez hvězdiček řádek schová jen pro tenhle trénink', () => {
