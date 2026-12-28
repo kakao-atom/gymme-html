@@ -2,6 +2,7 @@
 import { formatDay } from '../../core/dates.js';
 import { FEATURES } from '../../core/features.js';
 import { exportJson, offlineCopy } from '../../core/export.js';
+import { createSetupLink, parseSetupText } from '../../core/setup-link.js';
 import { summarize } from '../../core/state.js';
 import { button, card, field, muted, row, spacer, textInput } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
@@ -42,18 +43,62 @@ export function dataSection(app, data) {
 
 const engineError = ({ engine }) => (engine.status().kind === 'error' ? engine.status().text : '');
 
+const CONNECTION_WARNING = 'Připojení obsahuje token. Kdo ho získá, vidí a může měnit data všech.';
+
 function openConnect(data) {
   let form = { url: '', token: '' };
-  openSheet({ title: 'Připojit tabulku', render: (sheet) => ({
-    body: [muted('Adresa nasazeného skriptu a token zůstanou jen v tomhle prohlížeči. Nedostanou se do exportu ani do uložené kopie appky.'),
-      field('Adresa skriptu', textInput('sync-url', form.url, (url) => { form = { ...form, url: url.trim() }; }, { type: 'url', placeholder: 'https://script.google.com/…/exec', autocapitalize: 'off' })),
-      field('Token', textInput('sync-token', form.token, (token) => { form = { ...form, token: token.trim() }; }, { type: 'password' }))],
-    footer: button('Připojit', guarded(async () => {
-      if (!form.url || !form.token) throw new Error('Vyplň adresu i token.');
-      const isDone = await data.connect(form);
+  openSheet({ title: 'Připojit tabulku', render: (sheet) => {
+    const connect = async (connection) => {
+      const isDone = await data.connect(connection);
       if (isDone) sheet.close();
       else if (engineError(data)) throw new Error(engineError(data));
-    })) }) });
+    };
+    const connectFrom = (text, source) => {
+      const connection = parseSetupText(text);
+      if (!connection) throw new Error(`${source} není připojení Gymme. Zkopíruj ho znovu v Safari.`);
+      return connect(connection);
+    };
+    const paste = guarded(async () => {
+      const text = await navigator.clipboard.readText().catch((error) => {
+        throw new Error('Schránku se nepodařilo přečíst. Vlož odkaz do pole Adresa skriptu.', { cause: error });
+      });
+      await connectFrom(text, 'Ve schránce');
+    });
+    const load = guarded(async ({ target }) => {
+      const [file] = target.files;
+      if (!file) return;
+      const text = await file.text();
+      target.value = ''; // po chybě jde vybrat stejný soubor znovu
+      await connectFrom(text, 'V souboru');
+    });
+    return {
+      body: [muted('Gymme na ploše má vlastní úložiště, oddělené od Safari. V Safari otevři Nastavení → Google tabulka, zkopíruj připojení a tady ho vlož.'),
+        button('Vložit připojení', paste),
+        field('Nebo načíst připojení ze souboru', el('input', { type: 'file', accept: '.txt,text/plain', onchange: load })),
+        muted('Nebo ručně. Adresa a token zůstanou jen v tomhle prohlížeči, nedostanou se do exportu dat ani do uložené kopie appky.'),
+        field('Adresa skriptu', textInput('sync-url', form.url, (url) => { form = { ...form, url: url.trim() }; }, { type: 'url', placeholder: 'https://script.google.com/…/exec', autocapitalize: 'off' })),
+        field('Token', textInput('sync-token', form.token, (token) => { form = { ...form, token: token.trim() }; }, { type: 'password' }))],
+      footer: button('Připojit', guarded(async () => {
+        const connection = parseSetupText(form.url) ?? form;
+        if (!connection.url || !connection.token) throw new Error('Vyplň adresu i token.');
+        await connect(connection);
+      }), { kind: 'outline' }) };
+  } });
+}
+
+/** Přenos připojení do Gymme na ploše nebo do jiného zařízení. */
+function shareConnection(app) {
+  const link = () => createSetupLink(window.location.href.split('#')[0], app.state().settings.sync);
+  const copy = guarded(async () => {
+    await navigator.clipboard.writeText(link()).catch((error) => {
+      throw new Error('Připojení se nepodařilo zkopírovat. Ulož ho do souboru.', { cause: error });
+    });
+    toast('Zkopírováno. V Gymme na ploše ho vlož v Nastavení → Google tabulka.');
+  });
+  const save = guarded(() => saveFile('gymme-pripojeni.txt', 'text/plain', link()));
+  return el('details', {}, el('summary', { textContent: 'Připojit Gymme na ploše' }),
+    muted(`Gymme na ploše má vlastní úložiště. Přenes do něj připojení a vlož ho tam v Nastavení → Google tabulka. ${CONNECTION_WARNING}`),
+    el('div', { className: 'two' }, button('Zkopírovat připojení', copy, { kind: 'outline' }), button('Uložit připojení do souboru', save, { kind: 'outline' })));
 }
 
 export function syncSection(app, data) {
@@ -78,7 +123,7 @@ export function syncSection(app, data) {
   return card({}, el('h2', { textContent: 'Google tabulka' }),
     el('p', { className: { error: 'error', synced: 'accent' }[status.kind] ?? '', role: 'status', textContent: text }),
     status.isOldScript ? el('p', { className: 'warning', textContent: 'Skript v tabulce je starší verze. Dokud ho nevyměníš, zapisuj jen z jednoho zařízení.' }) : null,
-    button('Synchronizovat teď', syncNow, { disabled: isRunning }), el('div', { className: 'two' },
+    button('Synchronizovat teď', syncNow, { disabled: isRunning }), shareConnection(app), el('div', { className: 'two' },
       button('Otestovat', guarded(async () => { await data.ping(); toast('Spojení funguje.'); }), secondary), button('Obnovit z tabulky', guarded(data.restore), secondary)),
     button('Přestavět listy', rebuild, secondary), button('Odpojit tabulku', disconnect, { kind: 'text danger', disabled: isRunning }));
 }

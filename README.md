@@ -18,7 +18,8 @@ Výstup je jediný soubor `dist/gymme.html`, který funguje i offline. Každý p
 
 1. Otevři stránku v prohlížeči telefonu.
 2. V Nastavení → Google tabulka vlož adresu webové aplikace Apps Script (kód je v `apps-script/`) a svůj token. Oboje zůstane jen v prohlížeči. Bez zadávání to jde soukromým odkazem nebo QR kódem (`createSetupLink` v `src/core/setup-link.js`), který appku připojí sám. Odkaz obsahuje token, nikam ho nedávej.
-3. Historie se načte z tabulky a další změny se do ní samy odesílají.
+3. Přidáš-li si Gymme na plochu, má tam vlastní úložiště oddělené od Safari. V Safari dej Nastavení → Google tabulka → Připojit Gymme na ploše → Zkopírovat připojení, v Gymme na ploše pak Připojit tabulku → Vložit připojení. Jde to i přes soubor. Dál zapisuj jen v Gymme na ploše.
+4. Historie se načte z tabulky a další změny se do ní samy odesílají.
 
 ### Víc lidí
 
