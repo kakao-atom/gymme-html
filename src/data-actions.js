@@ -18,41 +18,22 @@ export function createDataActions({ store, storage, autosave, workout }) {
     store.replace(keepOnboarding(next, store.get()));
     await autosave.flush();
   }
-  const adopt = (remote, { url, token }) => replaceState(adoptRemote(remote, { url, token }));
 
   return {
     backup: () => storage.backup(store.get()),
     replaceState, hasRecords,
 
-    /** Novější data z jiného zařízení. true = převzatá. */
-    async onRemote(remote) {
-      const question = `V tabulce jsou novější data (${formatDateTime(remote.meta.updatedAt)}). Načíst?`;
-      if (hasRecords(store.get()) && !(await ask(question, 'Načíst'))) return false;
-      await adopt(remote, connection());
-      toast('Načteno z tabulky.');
-      return true;
-    },
-
+    /** Připojí tabulku. Zdejší záznamy se k ní přidají, nic se nemaže. */
     async connect(engine, { url, token }) {
       const remote = await pullState({ url, token });
-      const enable = () => store.replace({ ...store.get(), settings: { ...store.get().settings, sync: { ...EMPTY_SYNC, enabled: true, url, token } } });
-      if (!remote) {
-        enable();
-        await engine.reset(null);
-        return engine.rebuild();
-      }
-      const isLoading = !hasRecords(store.get())
-        || await ask(`V tabulce jsou data z ${formatDateTime(remote.meta.updatedAt)}. Nahradit jimi data v prohlížeči?`, 'Načíst z tabulky', { cancelLabel: 'Nechat zdejší data' });
-      if (isLoading) {
-        await engine.reset(remote);
-        await adopt(remote, { url, token });
-        toast('Připojeno a načteno z tabulky.');
-        return true;
-      }
-      if (!(await ask('Přepsat tabulku daty z tohoto prohlížeče? Dosavadní obsah tabulky se ztratí.', 'Přepsat tabulku', { isDanger: true }))) return false;
-      enable();
-      await engine.reset(null);
-      return engine.rebuild();
+      if (remote && workout.get()) throw new Error('Nejdřív ulož nebo zruš rozdělaný trénink.');
+      const question = remote && `V tabulce jsou data z ${formatDateTime(remote.meta.updatedAt)}. Zdejší záznamy se k nim přidají, nic se nesmaže.`;
+      if (remote && hasRecords(store.get()) && !(await ask(question, 'Připojit'))) return false;
+      store.replace({ ...store.get(), settings: { ...store.get().settings, sync: { ...EMPTY_SYNC, enabled: true, url, token } } });
+      await engine.reset();
+      const isDone = await engine.run({ isForced: true });
+      if (isDone) toast('Připojeno k tabulce.');
+      return isDone;
     },
 
     disconnect: () => store.replace({ ...store.get(), settings: { ...store.get().settings, sync: EMPTY_SYNC } }),
@@ -62,15 +43,18 @@ export function createDataActions({ store, storage, autosave, workout }) {
       const remote = await pullState(connection());
       if (!remote) throw new Error('Tabulka je prázdná.');
       if (!(await ask(`Nahradit data v prohlížeči daty z tabulky (${formatDateTime(remote.meta.updatedAt)})? Předtím se uloží záloha.`, 'Obnovit', { isDanger: true }))) return;
-      await adopt(remote, connection());
+      await replaceState(adoptRemote(remote, store.get(), connection()));
       await engine.reset(remote);
       toast('Obnoveno z tabulky.');
     },
 
-    async importFile(file) {
+    async importFile(file, engine) {
       const next = adoptFile(parseState(await file.text()), store.get());
-      if (hasRecords(store.get()) && !(await ask(`Nahradit data v prohlížeči souborem ${file.name}? Předtím se uloží záloha.`, 'Nahradit', { isDanger: true }))) return;
+      const shared = connection().enabled ? ' Připojená tabulka zůstane celá: ze souboru se do ní jen doplní, co v ní chybí.' : '';
+      if (hasRecords(store.get()) && !(await ask(`Nahradit data v prohlížeči souborem ${file.name}? Předtím se uloží záloha.${shared}`, 'Nahradit', { isDanger: true }))) return;
       await replaceState(next);
+      await engine.reset();
+      engine.run();
       toast('Data jsou načtená ze souboru.');
     },
   };

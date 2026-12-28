@@ -1,5 +1,4 @@
 // Co už v tabulce je: `tabulka:id` → otisk řádku. Rozdíl proti stavu jsou změny k odeslání.
-const byteLength = (value) => new TextEncoder().encode(JSON.stringify(value)).length;
 
 /** Otisk obsahu řádku (cyrb53). Čas změny se nepočítá, sám o sobě změnou není. */
 function hashRow({ updatedAt, ...row }) {
@@ -19,8 +18,7 @@ const entriesOf = (tables) => Object.entries(tables).flatMap(([table, rows]) => 
 export const buildIndex = (tables) => Object.fromEntries(entriesOf(tables).map(({ key, hash }) => [key, hash]));
 
 /**
- * Změny k odeslání. Všechny dostanou aktuální čas: skript zahodí řádek starší než ten v tabulce,
- * takže by se jinak nevrátil den, který uživatel smazal a znovu založil.
+ * Změny k odeslání, všechny s aktuálním časem.
  */
 export function diffRows(tables, index, updatedAt) {
   const current = entriesOf(tables);
@@ -34,21 +32,4 @@ export function diffRows(tables, index, updatedAt) {
   return [...changed, ...removed];
 }
 
-/** Index po potvrzeném odeslání změn. */
-export function applyOps(index, ops) {
-  const removed = new Set(ops.filter((op) => op.hash === null).map((op) => op.key));
-  const kept = Object.entries(index).filter(([key]) => !removed.has(key));
-  return Object.fromEntries([...kept, ...ops.filter((op) => op.hash !== null).map((op) => [op.key, op.hash])]);
-}
-
 export const chunk = (items, size) => Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
-
-/** Tolik změn od začátku, kolik se vejde do daného počtu bajtů. */
-export function limitBytes(items, maxBytes) {
-  let total = 0;
-  const end = items.findIndex((item) => {
-    total += byteLength(item) + 1;
-    return total > maxBytes;
-  });
-  return end === -1 ? items : items.slice(0, end);
-}
