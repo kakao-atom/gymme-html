@@ -1,0 +1,70 @@
+/* Barvy z Gymme/Design/Colors.swift */
+:root {
+  --gymme-green: #c8f542;
+  --on-green: #111111;
+  --accent: #c8f542;
+  --bg: #111111;
+  --card: #1a1a1a;
+  --border: #222222;
+  --bar: #0c0c0c;
+  --text: #ffffff;
+  --text-muted: #a0a0a0;
+  --field-border: #767676;
+  --error: #ff7b72;
+  --warning: #f59e0b;
+  --note: #22c3dc;
+  --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
+  --series-5: #d55181; --series-6: #008300; --series-7: #9085e9; --series-8: #e66767;
+  --keyboard: 0px;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --accent: #4d6600;
+  --bg: #f4f4f1;
+  --card: #ffffff;
+  --border: #dededa;
+  --bar: #ffffff;
+  --text: #161616;
+  --text-muted: #5d5d5d;
+  --error: #b3261e;
+  --warning: #8a5300;
+  --note: #0b6b7d;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+h1, h2, h3, p, dl, dd, ul, ol, figure, pre { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h2 { font-size: 1rem; }
+h3 { font-size: .9rem; }
+small, .muted { font-size: .8rem; color: var(--text-muted); }
+.accent { color: var(--accent); }
+.warning { color: var(--warning); }
+.error { color: var(--error); }
+.note { color: var(--note); }
+.strong { font-weight: 600; font-size: .8rem; }
+.center { text-align: center; }
+.grow { flex: 1; min-width: 0; }
+.grow > small { display: block; }
+.spacer { flex: 1; }
+svg { flex: none; }
+.icon { display: block; }
+/* 1rem: menší písmo by iPhone při psaní přiblížil */
+input, select, textarea, button { font: inherit; color: inherit; }
+input, select, textarea {
+  width: 100%; min-height: 2.75rem; padding: .5rem .75rem;
+  background: var(--bg); color: var(--text); border: 1px solid var(--field-border); border-radius: .5rem;
+}
+textarea { resize: vertical; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; opacity: .4; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] { animation: rise .2s ease-out; }
+  @keyframes rise { from { transform: translateY(1.5rem); opacity: 0; } }
+}

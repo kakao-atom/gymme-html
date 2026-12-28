@@ -13,3 +13,11 @@ npm run build
 ```
 
 Výstup je jediný soubor `dist/gymme.html`, který funguje i offline. Každý push do `main` spustí testy, sestavení a nasazení na GitHub Pages.
+
+## Použití
+
+1. Otevři stránku v prohlížeči telefonu.
+2. V Nastavení → Google tabulka vlož adresu webové aplikace Apps Script (kód je v `apps-script/`) a svůj token. Oboje zůstane jen v prohlížeči.
+3. Historie se načte z tabulky a další změny se do ní samy odesílají.
+
+Zálohu jde kdykoli uložit v Nastavení → Data.
