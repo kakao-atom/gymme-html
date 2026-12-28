@@ -22,7 +22,7 @@ test('výstupem sestavení je jediný soubor gymme.html', async () => {
 
 test('HTML obsahuje vložené styly, skript i prázdný blok pro data', () => {
   assert.match(html, /<style>[^<]*#c8f542/);
-  assert.match(html, /<script type="module">[^<]*Hello Gymme/);
+  assert.match(html, /<script type="module">[\s\S]*Google tabulka[\s\S]*<\/script>/);
   assert.match(html, /<script id="gymme-data" type="application\/json"><\/script>/);
   assert.doesNotMatch(html, /<!-- build:/);
 });

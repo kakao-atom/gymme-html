@@ -1,3 +1,87 @@
-const heading = document.createElement('h1');
-heading.textContent = 'Hello Gymme';
-document.getElementById('root').replaceChildren(heading);
+import { createApp } from './app.js';
+import { createDataActions } from './data-actions.js';
+import { dayOf } from './core/dates.js';
+import { openDb } from './core/idb.js';
+import { parseState } from './core/state.js';
+import { createAutosave, createStorage, MIRROR_KEY } from './core/storage.js';
+import { createStore } from './core/store.js';
+import { createSyncEngine } from './core/sync-engine.js';
+import { isNewer } from './core/sync.js';
+import { createSeedState } from './seed/seed-state.js';
+import { jumpOnEnter } from './ui/keyboard.js';
+import { toast } from './ui/sheet.js';
+import { createChartsView } from './views/grafy/charts-view.js';
+import { createHistoryView } from './views/historie/history-view.js';
+import { createCalendarView } from './views/kalendar/calendar-view.js';
+import { openSettings, refreshSyncSection } from './views/nastaveni/settings-sheet.js';
+import { openOnboarding } from './views/onboarding/onboarding.js';
+import { createTrainingView } from './views/trenink/training-view.js';
+import { createWorkout } from './views/trenink/workout.js';
+
+const root = document.getElementById('root');
+const db = openDb();
+const storage = createStorage({ db, local: window.localStorage });
+const loaded = await storage.load(document.getElementById('gymme-data').textContent);
+const store = createStore(loaded.state ?? createSeedState());
+const autosave = createAutosave({ store, storage, onStatus: ({ db: isInDb, mirror }) => {
+  if (!isInDb && !mirror) toast('Data se nepodařilo uložit. Nezavírej stránku.', true);
+} });
+const now = () => new Date();
+const workout = createWorkout({ store, local: window.localStorage, now, today: () => dayOf(now()) });
+const actions = createDataActions({ store, storage, autosave, workout });
+const engine = createSyncEngine({ store, db, onRemote: actions.onRemote });
+
+let isPersistent = false;
+const data = {
+  ...actions, engine,
+  connect: (connection) => actions.connect(engine, connection),
+  restore: () => actions.restore(engine),
+  storageText: () => (isPersistent ? 'Uloženo v prohlížeči, úložiště je trvalé.' : 'Uloženo v prohlížeči. Prohlížeč může data při nedostatku místa smazat, měj zapnutou tabulku nebo občas ulož export.'),
+  startOnboarding,
+};
+const app = createApp({
+  root, store, workout, now, openSettings: (current) => openSettings(current, data),
+  views: { training: createTrainingView, charts: createChartsView, calendar: createCalendarView, history: createHistoryView } });
+
+function startOnboarding() {
+  openOnboarding(app, { onDone: () => {
+    if (!store.get().settings.hasSeenOnboarding) app.updateSettings({ hasSeenOnboarding: true });
+  } });
+}
+
+/** Druhá otevřená záložka prohlížeče uložila novější data. */
+function adoptOtherTab({ key, newValue }) {
+  if (key !== MIRROR_KEY || !newValue) return;
+  try {
+    const other = parseState(newValue);
+    if (isNewer(other, store.get())) store.replace(other);
+  } catch (error) {
+    console.warn('Data z jiné záložky nešla načíst', error);
+  }
+}
+
+app.render();
+jumpOnEnter(root);
+engine.subscribe(() => refreshSyncSection(app, data));
+if (loaded.problems.length) toast(`Část uložených dat nešla načíst (${loaded.problems.join(', ')}).`, true);
+
+window.addEventListener('storage', adoptOtherTab);
+window.addEventListener('online', () => engine.resume());
+window.addEventListener('pagehide', () => autosave.flush());
+let shownDay = app.today();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    autosave.flush();
+    engine.flushOnHide();
+    return;
+  }
+  engine.resume();
+  if (shownDay !== app.today()) {
+    shownDay = app.today();
+    app.render();
+  }
+});
+
+if (!store.get().settings.hasSeenOnboarding) startOnboarding();
+engine.start();
+navigator.storage?.persist?.().then((isGranted) => { isPersistent = isGranted; }).catch((error) => console.warn('Trvalé úložiště se nepovolilo', error));

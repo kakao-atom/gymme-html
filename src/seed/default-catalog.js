@@ -1,0 +1,25 @@
+// Zdroj: Gymme/Services/CatalogService.swift (defaultCatalog)
+/** [kategorie, partie, podskupiny, modifikátory]; modifikátor s vlastní partií je [název, partie] */
+export const DEFAULT_CATALOG = [
+  ['Tlaky', 'Prsa', ['Jednoruč', 'Obouruč', 'Multipres', 'Kladky', 'Stroj', 'Vlastní váha'], ['Rovná lavice', 'Šikmá lavice', 'Negativní lavice', ['Na ramena', 'Ramena'], 'V sedě', 'Ve stoje', 'Bradla', 'Spodek', 'Vršek', 'Pauzované', 'Dynamické']],
+  ['Rozpažky', 'Prsa', ['Jednoruč', 'Kladky', 'Stroj'], ['Spodek', 'Vršek']],
+  ['Přítahy', 'Záda', ['Jednoruč', 'Obouruč', 'Multipres', 'Kladky', 'Stroj'], ['V předklonu', 'V sedě', 'Široký úchop', 'Úzký úchop', 'Horní záda', 'Pauzované']],
+  ['Stahování', 'Záda', ['Kladky', 'Stroj', 'Jednoruč', 'Vlastní váha'], ['Široký úchop', 'Úzký úchop', 'Pullover']],
+  ['Mrtvé tahy', 'Záda', ['Obouruč', 'Jednoruč', 'Multipres'], [['Rumunské', 'Zadní stehna'], 'Sumo', 'Pauzované']],
+  ['Dřepy', 'Nohy', ['Obouruč', 'Multipres', 'Stroj', 'Jednoruč'], ['Dosed na bednu', 'Čelní', 'Pauzované']],
+  ['Leg press', 'Nohy', ['Stroj'], []],
+  ['Výpady', 'Nohy', ['Jednoruč', 'Obouruč', 'Multipres', 'Vlastní váha'], ['Split squat', 'Na místě', 'Chůzí']],
+  ['Předkopávání', 'Přední stehna', ['Stroj'], ['Jednonož']],
+  ['Zakopávání', 'Zadní stehna', ['Stroj'], ['V sedě', 'V leže']],
+  ['Hip thrust', 'Hýždě', ['Obouruč', 'Stroj', 'Multipres'], ['Pauzované']],
+  ['Reverse hyperextenze', 'Hýždě', ['Stroj', 'Vlastní váha'], []],
+  ['Abdukce', 'Hýždě', ['Stroj', 'Kladky'], []],
+  ['Adduktory', 'Nohy', ['Stroj', 'Kladky'], []],
+  ['Lýtka', 'Lýtka', ['Stroj', 'Vlastní váha', 'Jednoruč'], ['Ve stoje', 'V sedě']],
+  ['Upažování', 'Ramena', ['Jednoruč', 'Kladky', 'Stroj'], []],
+  ['Předpažování', 'Ramena', ['Jednoruč', 'Kladky', 'Obouruč'], []],
+  ['Zadní ramena', 'Ramena', ['Jednoruč', 'Kladky', 'Stroj'], ['Face pull']],
+  ['Biceps', 'Biceps', ['Jednoruč', 'Obouruč', 'Kladky', 'Stroj'], ['Kladivový', 'Koncentrovaný', 'Preacher']],
+  ['Triceps', 'Triceps', ['Kladky', 'Jednoruč', 'Obouruč', 'Vlastní váha'], ['Lano', 'Skullcrusher', 'Nad hlavou']],
+  ['Střed těla', 'Střed těla', ['Vlastní váha', 'Kladky'], ['Plank']],
+];
