@@ -16,21 +16,23 @@ export const personColor = (person) => `var(--series-${person.color})`;
 
 /** Stav z pohledu jednoho člověka: jeho záznamy, maxima a normál, společný program a knihovna. */
 export function personView(state, personId) {
+  const { [personId]: weightTargets = {}, ...othersTargets } = state.weightTargets ?? {};
   const lists = LISTS.map((key) => [key, state[key].filter((item) => item.personId === personId)]);
   return {
     ...state, ...Object.fromEntries(lists),
-    oneRepMax: state.oneRepMax[personId] ?? {}, healthBaseline: state.healthBaseline[personId] ?? null };
+    oneRepMax: state.oneRepMax[personId] ?? {}, healthBaseline: state.healthBaseline[personId] ?? null,
+    weightTargets, weightTips: Object.values(othersTargets) };
 }
 
-/** Provede změnu nad pohledem jednoho člověka a vrátí ji do společného stavu. */
+/** Provede změnu nad pohledem jednoho člověka a vrátí ji do společného stavu. Cílové váhy se tudy nemění. */
 export function changeAs(state, personId, change) {
   const view = personView(state, personId);
-  const next = change(view);
+  const { weightTargets, weightTips, ...next } = change(view);
   const lists = LISTS.map((key) => [key, next[key] === view[key] ? state[key] : [
     ...state[key].filter((item) => item.personId !== personId),
     ...next[key].map((item) => (item.personId === personId ? item : { ...item, personId }))]]);
   return {
-    ...next, ...Object.fromEntries(lists),
+    ...next, ...(state.weightTargets ? { weightTargets: state.weightTargets } : {}), ...Object.fromEntries(lists),
     oneRepMax: next.oneRepMax === view.oneRepMax ? state.oneRepMax : { ...state.oneRepMax, [personId]: next.oneRepMax },
     healthBaseline: next.healthBaseline === view.healthBaseline ? state.healthBaseline : { ...state.healthBaseline, [personId]: next.healthBaseline } };
 }

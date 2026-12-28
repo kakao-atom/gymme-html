@@ -48,6 +48,7 @@ export function mergePhone(phone, table) {
     scoreEvents: keep('scoreEvents', (item) => `${item.date}|${item.type}|${item.metadata ?? ''}`),
     exercises: [...phone.exercises, ...table.exercises.filter((exercise) => !names.has(exercise.name) && !phone.exercises.some((other) => other.id === exercise.id))],
     oneRepMax: { ...phone.oneRepMax, ...otherMaxes }, healthBaseline: { ...phone.healthBaseline, ...otherBaselines },
+    ...(table.weightTargets ? { weightTargets: table.weightTargets } : {}),
     meta: { ...phone.meta, updatedAt: new Date(Math.max(Date.parse(phone.meta.updatedAt), Date.parse(table.meta.updatedAt) + 1)).toISOString() },
   };
 }

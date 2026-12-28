@@ -40,11 +40,21 @@ function checkPeople(people, state) {
   const isUnknown = (id) => !known.has(id);
   const unknown = [
     ...PERSONAL.flatMap((key) => (Array.isArray(state[key]) ? state[key] : []).map((item) => item.personId)),
-    ...['oneRepMax', 'healthBaseline'].flatMap((key) => Object.keys(state[key] ?? {}))].filter(isUnknown);
+    ...['oneRepMax', 'healthBaseline', 'weightTargets'].flatMap((key) => Object.keys(state[key] ?? {}))].filter(isUnknown);
   return [
     ...(people.some((person) => !person.isArchived) ? [] : ['lidé: chybí aspoň jeden člověk']),
     ...people.filter((person) => typeof person.name !== 'string' || !person.name).map((person) => `lidé: ${person.id} nemá jméno`),
     ...[...new Set(unknown)].map((id) => `neznámý člověk ${id}`)];
+}
+
+/** Nepovinná část: { člověk: { cvik: { fáze: { weights, setOn } } } } */
+function checkTargets(targets) {
+  if (targets === undefined) return [];
+  if (!isObject(targets)) return ['cílové váhy nejsou objekt'];
+  const isValid = (target) => isDay(target?.setOn) && Array.isArray(target.weights) && target.weights.length > 0
+    && target.weights.every((weight) => Number.isFinite(weight) && weight > 0);
+  return Object.values(targets).flatMap((exercises) => Object.entries(exercises ?? {})).flatMap(([name, phases]) => (
+    Object.entries(phases ?? {}).filter(([, target]) => !isValid(target)).map(([phase]) => `cílová váha ${name} (${phase}) je neplatná`)));
 }
 
 function checkProgram(program) {
@@ -70,6 +80,7 @@ export function validateState(state) {
     ...(state.meta?.schemaVersion === SCHEMA_VERSION ? [] : [`neznámá verze ${state.meta?.schemaVersion}`]),
     ...(isObject(state.program) ? checkProgram(state.program) : []),
     ...(Array.isArray(state.people) ? [...checkUnique(state.people, 'lidé'), ...checkPeople(state.people, state)] : []),
+    ...checkTargets(state.weightTargets),
     ...checkUnique(sessions, 'tréninky'),
     ...checkUnique(entries, 'cviky v trénincích'),
     ...checkUnique(sets, 'série'),
