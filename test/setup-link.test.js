@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSetupLink, openSetupLink, readSetupLink } from '../src/core/setup-link.js';
+import { createSetupLink, openSetupLink, parseSetupText, readSetupLink } from '../src/core/setup-link.js';
 
 const PAGE = 'https://example.github.io/gymme-html/';
 const CONNECTION = { url: 'https://script.google.com/macros/s/ABC/exec', token: 'test-token' };
@@ -46,4 +46,13 @@ test('už připojenou appku odkaz nepřepojí', async () => {
   assert.deepEqual(await run(hash, { sync: { enabled: true, ...CONNECTION } }), [['clear']]);
   const other = await run(hash, { sync: { enabled: true, url: CONNECTION.url, token: 'jiny' } });
   assert.deepEqual(other.map(([name]) => name), ['clear', 'notify']);
+});
+
+test('připojení jde vložit jako celý odkaz ze schránky nebo ze souboru', () => {
+  const link = createSetupLink(PAGE, CONNECTION);
+  assert.deepEqual(parseSetupText(link), CONNECTION);
+  assert.deepEqual(parseSetupText(`  ${link}\n`), CONNECTION);
+  assert.equal(parseSetupText(''), null);
+  assert.equal(parseSetupText(CONNECTION.url), null);
+  assert.equal(parseSetupText(createSetupLink(PAGE, { ...CONNECTION, url: 'https://evil.example/exec' })), null);
 });

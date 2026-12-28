@@ -13,6 +13,12 @@ export function readSetupLink(hash) {
   return url && token && isBackendUrl(url) ? { url, token } : null;
 }
 
+/** Spojení z celého odkazu, ať přišel ze schránky, ze souboru nebo z pole pro adresu. Jinak null. */
+export function parseSetupText(text) {
+  const start = text.indexOf('#');
+  return start < 0 ? null : readSetupLink(text.slice(start).trim());
+}
+
 /** Připojí appku podle odkazu a smaže ho z adresy. Když se spojení nepovede, zůstane, aby stačilo stránku obnovit. */
 export async function openSetupLink({ hash, sync, connect, clear, notify }) {
   const connection = readSetupLink(hash);
