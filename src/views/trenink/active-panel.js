@@ -1,7 +1,7 @@
 // Zdroj: Gymme/Views/WorkoutTab/ExerciseCardView.swift, WorkoutView+Panels.swift (activeWorkoutPanel)
 import { formatDay } from '../../core/dates.js';
 import {
-  addWarmupRow, addWorkingRow, cardEstimate, hasEnteredValues, isCardOfHolds, isFilled, missingPlanned, removeRow, rowPlaceholders, updateRow,
+  addWarmupRow, addWorkingRow, cardEstimate, hasEnteredValues, isCardOfHolds, isFilled, removeRow, rowPlaceholders, updateRow,
 } from '../../domain/active-workout.js';
 import { closedCount, hasOpenRows } from '../../domain/group-workout.js';
 import { personName } from '../../domain/people.js';
@@ -185,8 +185,8 @@ export function createActivePanel(app) {
       const { people, day } = workout.get();
       const cards = workout.cards(people[0]);
       const top = header(tools.plan, day, cards.length > 1);
-      const missing = missingPlanned(cards, tools.plan.exercises).length
-        ? button('Doplnit cviky z plánu', () => workout.startFromPlan(day), { kind: 'outline', iconName: 'download' }) : null;
+      const missing = workout.hasMissing()
+        ? button('Doplnit zbytek z plánu', () => workout.startFromPlan(day), { kind: 'outline', iconName: 'download' }) : null;
       if (!cards.length) return [top, addExercise(cards, 'Přidat cvik', 'end'), missing];
       if (isReordering && cards.length > 1) return [top, reorderList(cards)];
       return [top, addExercise(cards, 'Přidat cvik nahoru', 'start'), exerciseList(cards), missing,

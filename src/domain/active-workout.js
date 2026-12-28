@@ -114,6 +114,40 @@ export function missingPlanned(cards, planned) {
   return planned.filter((exercise) => !started.has(exercise.name));
 }
 
+/**
+ * Plánované série, které na kartě z uloženého tréninku chybí: [{ index v plánu, row }].
+ * Páruje se podle typu, odcvičených sérií navíc nebo se změněným typem se plán nedotkne.
+ */
+function pairWithPlan(card, plannedCard) {
+  const used = new Map(); // id série na kartě → pořadí v plánu
+  const missing = plannedCard.sets.flatMap((row, index) => {
+    const match = card.sets.find((other) => other.setType === row.setType && !used.has(other.id));
+    if (!match) return [{ index, row }];
+    used.set(match.id, index);
+    return [];
+  });
+  const room = Math.max(0, plannedCard.sets.length - card.sets.length);
+  return { used, missing: missing.slice(missing.length - Math.min(room, missing.length)) };
+}
+export const isMissingSets = (card, plannedCard) => pairWithPlan(card, plannedCard).missing.length > 0;
+
+/** Vrátí na kartu z uloženého tréninku neodcvičené série z plánu na jejich místo. Hotové série se nezmění. */
+export function fillFromPlan(card, plannedCard) {
+  const { used, missing } = pairWithPlan(card, plannedCard);
+  let position = -1;
+  // série navíc drží místo za sérií, po které se cvičila
+  const placed = card.sets.map((row) => {
+    position = Math.max(position, used.get(row.id) ?? position);
+    return { index: position, row };
+  });
+  const sets = missing.reduce((rows, item) => {
+    const next = rows.findIndex(({ index }) => index > item.index);
+    return rows.toSpliced(next === -1 ? rows.length : next, 0, item);
+  }, placed).map(({ row }) => row);
+  const { note, perSide, supersetID, role } = plannedCard;
+  return { ...card, note: card.note || note, perSide, supersetID, role, sets };
+}
+
 /** Nejlepší odhad maxima z právě vyplněných pracovních sérií. */
 export const cardEstimate = (card) => Math.max(0, ...card.sets.filter((row) => !isWarmup(row))
   .map((row) => calc1RM(parseNumber(row.weight) ?? 0, Number(row.reps) || 0)));
