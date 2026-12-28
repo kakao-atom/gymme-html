@@ -20,6 +20,7 @@ import { createCalendarView } from './views/kalendar/calendar-view.js';
 import { openDeviceOwner } from './views/nastaveni/people-section.js';
 import { openSettings, refreshSyncSection } from './views/nastaveni/settings-sheet.js';
 import { openOnboarding } from './views/onboarding/onboarding.js';
+import { openInstallGuide } from './views/install-guide.js';
 import { createTrainingView } from './views/trenink/training-view.js';
 import { createWorkout } from './views/trenink/workout.js';
 
@@ -96,10 +97,27 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+const clearLink = () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
+let installGuide = null;
+/** iPhone: odkaz zůstává v adrese, aby se přidáním na plochu uložil do ikony. */
+function showInstallGuide(connection) {
+  installGuide?.close();
+  installGuide = openInstallGuide({ onContinue: async () => {
+    try {
+      await data.connect(connection);
+    } catch (error) {
+      toast(`Tabulka se nepřipojila. ${error.message}`, true);
+    }
+    const isConnected = store.get().settings.sync.enabled;
+    if (isConnected) clearLink();
+    return isConnected;
+  } });
+}
+
 /** Otevření soukromého odkazu: tabulka se připojí sama. */
 const connectFromLink = () => openSetupLink({
-  hash: window.location.hash, sync: store.get().settings.sync, connect: data.connect, notify: (text) => toast(text, true),
-  clear: () => window.history.replaceState(null, '', window.location.pathname + window.location.search) });
+  hash: window.location.hash, sync: store.get().settings.sync, place: runPlace(window),
+  connect: data.connect, notify: (text) => toast(text, true), clear: clearLink, guide: showInstallGuide });
 window.addEventListener('hashchange', connectFromLink);
 
 if (readSetupLink(window.location.hash)) app.updateSettings({ hasSeenOnboarding: true });

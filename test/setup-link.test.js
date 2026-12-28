@@ -93,3 +93,12 @@ test('po odpojení se appka z ikony sama nepřipojí, nově naskenovaný odkaz v
   assert.deepEqual(await runAt('homescreen', mineHash, off), [['clear']]);
   assert.deepEqual(await runAt('browser', mineHash, off), [['connect', MINE], ['clear']]);
 });
+
+test('bez signálu poradí v ikoně znovu otevřít appku, obnovit stránku tam nejde', async () => {
+  const texts = [];
+  for (const place of ['homescreen', 'browser']) {
+    await openSetupLink({ hash: mineHash, sync: OFF, place, connect: async () => { throw new Error('Offline.'); }, clear() {}, notify: (text) => texts.push(text) });
+  }
+  assert.match(texts[0], /Offline\. Potom appku zavři a otevři znovu\.$/);
+  assert.match(texts[1], /Offline\. Potom stránku obnov\.$/);
+});

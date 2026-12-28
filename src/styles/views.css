@@ -192,3 +192,7 @@ input.short { width: 5.5rem; text-align: right; }
 .color-pick[aria-pressed="true"] { outline: 2px solid var(--text); }
 .pick-people small { display: block; }
 .pick-people .grow { min-width: 0; overflow-wrap: anywhere; }
+
+/* QR kód a návod na plochu */
+.qr { display: block; width: min(100%, 20rem); margin: 0 auto; border-radius: .5rem; shape-rendering: crispEdges; }
+.install-steps { display: grid; gap: .75rem; margin: 0; padding-left: 1.75rem; list-style: decimal; font-size: 1.1rem; }

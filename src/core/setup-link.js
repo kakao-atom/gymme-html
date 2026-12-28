@@ -8,6 +8,12 @@ const [URL_KEY, TOKEN_KEY, PERSON_KEY] = ['tabulka', 'token', 'clovek'];
 export const createSetupLink = (page, { url, token, personId }) => (
   `${page}#${new URLSearchParams({ [URL_KEY]: url, [TOKEN_KEY]: token, ...(personId ? { [PERSON_KEY]: personId } : {}) })}`);
 
+/** Odkaz pro konkrétního člověka na appku otevřenou na adrese `href`. */
+export function personLink(href, { url, token }, personId) {
+  if (href.startsWith('file:')) throw new Error('Otevři Gymme z webu, ne z uložené kopie.');
+  return createSetupLink(href.split('#')[0], { url, token, personId });
+}
+
 /** Spojení z odkazu, nebo null. */
 export function readSetupLink(hash) {
   const values = new URLSearchParams(hash.replace(/^#/, ''));
@@ -48,6 +54,6 @@ export async function openSetupLink({ hash, sync, place = 'browser', connect, cl
     await connect(connection);
     clear();
   } catch (error) {
-    notify(`Tabulka se nepřipojila. ${error.message} Potom stránku obnov.`);
+    notify(`Tabulka se nepřipojila. ${error.message} Potom ${isIcon ? 'appku zavři a otevři znovu' : 'stránku obnov'}.`);
   }
 }

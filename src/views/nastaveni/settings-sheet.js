@@ -114,7 +114,7 @@ export const refreshSyncSection = (app, data) => document.getElementById(SYNC_ID
 /** data = { engine, backup, connect, disconnect, restore, ping, importFile, storageText, startOnboarding } */
 export function openSettings(app, data) {
   openSheet({ title: 'Nastavení', className: 'tall', closeLabel: 'Hotovo', render: (sheet) => ({ body: [
-    peopleSection(app), trainingSection(app, data), maxesSection(app), FEATURES.readiness ? readinessSection(app) : null, remindersSection(app), displaySection(app), el('div', { id: SYNC_ID }, syncSection(app, data)), dataSection(app, data),
+    peopleSection(app, data), trainingSection(app, data), maxesSection(app), FEATURES.readiness ? readinessSection(app) : null, remindersSection(app), displaySection(app), el('div', { id: SYNC_ID }, syncSection(app, data)), dataSection(app, data),
     card({}, el('h2', { textContent: 'Ostatní' }), row(el('span', { textContent: 'Verze' }), spacer(), el('span', { className: 'muted', textContent: VERSION })),
       button('Resetovat tutoriál', () => {
         sheet.close();

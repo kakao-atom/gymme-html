@@ -30,7 +30,7 @@ Konec pauzy se odpočítává pípáním (3, 2, 1), které nezastaví ani nezti�
 ### Víc lidí
 
 - V Nastavení → Lidé se přidají ostatní a určí se, komu zařízení patří. Na společném tabletu není předvybraný nikdo, před tréninkem se zaklikne, kdo cvičí a v jakém pořadí.
-- Každý může zapisovat i na svém telefonu: připojí stejnou tabulku stejnou adresou a tokenem. Změny ze všech zařízení se spojí. Kdo má token, vidí a může měnit data všech.
+- Každý může zapisovat i na svém telefonu: v Nastavení → Lidé u něj klepni na tužku → Ukázat QR kód a nech ho naskenovat. Na iPhonu se pak Gymme přidá na plochu a otevře z ní. Appka se připojí a ví, komu telefon patří. Kód obsahuje token, ukazuj ho jen lidem, kterým věříš. Změny ze všech zařízení se spojí. Kdo má token, vidí a může měnit data všech.
 
 ### Nová verze skriptu
 
