@@ -1,9 +1,7 @@
 // Převod stavu appky na řádky čitelných listů v Google tabulce (sloupce viz apps-script/Code.gs).
-const SECONDS_PER_HOUR = 3600;
+import { strengthSets, volumeOf, workingSets } from '../domain/workout.js';
 
-// Zdroj: Gymme/Models/WorkoutModels.swift (isWarmup, workingSets, strengthSets)
-const isWarmup = (set) => set.setType === 'R' || set.tag.toLowerCase().includes('warm');
-const isStrength = (set) => !isWarmup(set) && set.reps > 0 && set.weight > 0;
+const SECONDS_PER_HOUR = 3600;
 
 // Listy mají jeden řádek na den. Další záznam ve stejném dni dostane pořadové číslo.
 function withDayIds(rows, prefix) {
@@ -14,13 +12,12 @@ function withDayIds(rows, prefix) {
 }
 
 function sessionRow(session, fallback) {
-  const sets = session.entries.flatMap((entry) => entry.sets);
   return {
     id: session.id, date: session.date, note: session.note, finishedAt: session.finishedAt,
     healthWorkoutSavedBy: session.healthWorkoutSavedBy,
     exerciseCount: session.entries.length,
-    setCount: sets.filter((set) => !isWarmup(set)).length,
-    volumeKg: sets.filter(isStrength).reduce((sum, set) => sum + set.reps * set.weight, 0),
+    setCount: session.entries.flatMap(workingSets).length,
+    volumeKg: volumeOf(session.entries.flatMap(strengthSets)),
     updatedAt: session.finishedAt ?? fallback,
   };
 }
