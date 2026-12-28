@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { adviceText, formatWeight } from '../src/domain/load-advisor.js';
 import { applySetPlan, newExercise, newSet } from '../src/domain/plan.js';
-import { estimate, estimated1RM, planAdvice, roundDown, setTarget, targetWeights } from '../src/domain/weight-planner.js';
+import { estimate, estimated1RM, planAdvice, setTarget, targetWeights } from '../src/domain/weight-planner.js';
 import { history, repeat } from './support/builders.js';
 
 const BENCH = 'Tlaky · Obouruč · Rovná lavice';
@@ -19,19 +19,13 @@ const ready = (band, score) => ({ readiness: { band, score } });
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.01, `${actual} ≠ ${expected}`);
 const benchHistory = [history('2026-11-20', BENCH, [['T', 100, 5]])];
 
-test('odhad maxima podle Epleyho a zaokrouhlení dolů', () => {
+test('odhad maxima podle Epleyho', () => {
   near(estimated1RM(BENCH, context(benchHistory)), 116.67);
-  assert.equal(roundDown(78.75, 'Prsa'), 77.5);
-  assert.equal(roundDown(70.0000001, 'Prsa'), 70);
-  assert.equal(roundDown(69.9999999, 'Prsa'), 70);
-  assert.equal(roundDown(13.8, 'Biceps'), 13);
-  assert.equal(roundDown(44.55, 'Ramena', PUSH_PRESS), 42.5);
-  assert.equal(roundDown(13.8, 'Ramena', 'Upažování · Jednoruč'), 13);
 });
 
 test('cíl z procent maxima', () => {
   const volume = pct([0.65, 0.7]);
-  assert.equal(setTarget(volume, planned(BENCH, [volume]), 'volume', context(benchHistory)), 77.5);
+  assert.equal(setTarget(volume, planned(BENCH, [volume]), 'volume', context(benchHistory)), 78);
   const deload = newSet('L', { reps: '5', percent1RM: [0.6, 0.6] });
   assert.equal(setTarget(deload, planned(BENCH, [deload]), 'deload', context(benchHistory)), 70);
   assert.equal(setTarget(volume, planned(BENCH, [volume]), 'volume', context([])), null);
@@ -44,10 +38,10 @@ test('push press se počítá z tlaku nad hlavu', () => {
   const sessions = [history('2026-11-20', OHP, [['T', 60, 3]])];
   const set = pct([0.65, 0.7], { percentOf: OHP });
   const exercise = planned(PUSH_PRESS, [set], 'Ramena');
-  assert.equal(setTarget(set, exercise, 'volume', context(sessions)), 42.5);
+  assert.equal(setTarget(set, exercise, 'volume', context(sessions)), 43);
   const advice = planAdvice(exercise, 'volume', context(sessions));
-  assert.deepEqual(advice, { kind: 'percentTarget', weight: 42.5, percent: [0.65, 0.7] });
-  assert.equal(adviceText(advice), 'Cíl 42,5 kg · 65–70 % z 1RM');
+  assert.deepEqual(advice, { kind: 'percentTarget', weight: 43, percent: [0.65, 0.7] });
+  assert.equal(adviceText(advice), 'Cíl 43 kg · 65–70 % z 1RM');
 });
 
 test('přidává se jen podle stejné fáze', () => {
@@ -57,8 +51,8 @@ test('přidává se jen podle stejné fáze', () => {
   ];
   const set = newSet('T', { reps: '5', rir: [3, 3] });
   const c = context(sessions, ready('high', 85));
-  assert.equal(setTarget(set, planned(BENCH, [set]), 'technique', c), 92.5);
-  assert.deepEqual(planAdvice(planned(BENCH, [set]), 'technique', c), { kind: 'pushUp', weight: 92.5 });
+  assert.equal(setTarget(set, planned(BENCH, [set]), 'technique', c), 93);
+  assert.deepEqual(planAdvice(planned(BENCH, [set]), 'technique', c), { kind: 'pushUp', weight: 93 });
   const heavy = newSet('T', { reps: '3', rir: [1, 2] });
   assert.deepEqual(planAdvice(planned(BENCH, [heavy]), 'strength', c), { kind: 'lastOnly', weight: 77.5 });
 });
@@ -71,7 +65,7 @@ test('doporučení podle připravenosti', () => {
   assert.deepEqual(advice('high', 85), { kind: 'holdFinishReps', weight: 90 });
   assert.deepEqual(advice('medium', 60), { kind: 'hold', weight: 90 });
   assert.deepEqual(advice('low', 20), { kind: 'easeOff' });
-  assert.deepEqual(advice('medium', -1), { kind: 'lastOnly', weight: 90 });
+  assert.deepEqual(advice('medium', -1), { kind: 'holdFinishReps', weight: 90 });
   assert.equal(setTarget(set, exercise, 'technique', context(sessions, ready('medium', 60))), 90);
   assert.equal(adviceText(advice('high', 85)), 'Drž 90 kg, dodělej opakování');
 });
@@ -109,7 +103,7 @@ test('historie bez fáze', () => {
   const c = context([history('2026-11-04', BENCH, [['T', 90, 8]])], ready('high', 90));
   assert.deepEqual(planAdvice(exercise, 'technique', c), { kind: 'lastOnly', weight: 90 });
   assert.equal(setTarget(set, exercise, 'technique', c), 90);
-  assert.deepEqual(planAdvice(exercise, null, c), { kind: 'pushUp', weight: 92.5 });
+  assert.deepEqual(planAdvice(exercise, null, c), { kind: 'pushUp', weight: 93 });
 });
 
 test('které série se počítají do odhadu', () => {
@@ -137,4 +131,28 @@ test('odhad zná svůj původ', () => {
 
 test('zápis váhy s čárkou, stejně jako v iOS', () => {
   assert.deepEqual([80, 82.5, 82.25, 42.75, 0].map(formatWeight), ['80', '82,5', '82,2', '42,8', '0']);
+});
+
+test('bez připravenosti rozhodují splněná opakování', () => {
+  const exercise = planned(BENCH, repeat(3, newSet('T', { reps: '5' })));
+  const advice = (sets, phase = 'technique') => planAdvice(exercise, phase, context([history('2026-11-23', BENCH, sets, { phase: 'technique' })]));
+  assert.deepEqual(advice(repeat(3, ['T', 60, 5])), { kind: 'pushUp', weight: 63 });
+  assert.deepEqual(advice([['T', 60, 5], ['T', 60, 5], ['T', 60, 4]]), { kind: 'holdFinishReps', weight: 60 });
+  assert.deepEqual(advice(repeat(2, ['T', 60, 5])), { kind: 'holdFinishReps', weight: 60 });
+  assert.deepEqual(advice(repeat(3, ['T', 60, 5]), 'strength'), { kind: 'lastOnly', weight: 60 });
+});
+
+test('série do vyčerpání a cvik s vlastní vahou zvýšení nenabízejí', () => {
+  const amrap = planned(BENCH, [newSet('T', { reps: 'AMRAP' })]);
+  assert.deepEqual(planAdvice(amrap, null, context(benchHistory)), { kind: 'lastOnly', weight: 100 });
+  const dips = 'Tlaky · Vlastní váha · Bradla';
+  const c = context([history('2026-11-20', dips, [['T', 10, 8]])]);
+  assert.deepEqual(planAdvice(planned(dips, [newSet('T', { reps: '8' })]), null, c), { kind: 'lastOnly', weight: 10 });
+});
+
+test('každá série se měří svým cílem', () => {
+  const exercise = planned(BENCH, ['8', '6', '4'].map((reps) => newSet('T', { reps })));
+  const advice = (...reps) => planAdvice(exercise, null, context([history('2026-11-20', BENCH, reps.map((count) => ['T', 60, count]))]));
+  assert.deepEqual(advice(8, 6, 4), { kind: 'pushUp', weight: 63 });
+  assert.deepEqual(advice(8, 5, 4), { kind: 'holdFinishReps', weight: 60 });
 });
