@@ -6,10 +6,17 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
 
 // Náhrada za služby Googlu: jen tolik, aby šel zavolat doPost bez tabulky.
-function loadBackend(storedToken) {
+function loadBackend(storedToken, { sheetId = null } = {}) {
+  const properties = { TOKEN: storedToken, SHEET_ID: sheetId };
+  const emptySpreadsheet = { getSheetByName: () => null };
+  const opened = [];
   const lock = { held: false };
   const context = vm.createContext({
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => storedToken }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (name) => properties[name] }) },
+    SpreadsheetApp: {
+      openById: (id) => { opened.push(id); return emptySpreadsheet; },
+      getActiveSpreadsheet: () => { opened.push('active'); return emptySpreadsheet; },
+    },
     LockService: {
       getScriptLock: () => ({
         waitLock: () => { lock.held = true; },
@@ -23,7 +30,7 @@ function loadBackend(storedToken) {
   });
   vm.runInContext(source, context);
   const send = (contents) => JSON.parse(context.doPost({ postData: { contents } }));
-  return { send, lock };
+  return { send, lock, opened };
 }
 
 test('ping se správným tokenem vrátí ok a uvolní zámek', () => {
@@ -50,4 +57,16 @@ test('neplatný JSON vrátí bad_json', () => {
 test('neznámá akce vrátí unknown_action', () => {
   const { send } = loadBackend('test-token');
   assert.equal(send(JSON.stringify({ token: 'test-token', action: 'x' })).error, 'unknown_action');
+});
+
+test('samostatný skript otevře tabulku podle vlastnosti SHEET_ID', () => {
+  const { send, opened } = loadBackend('test-token', { sheetId: 'test-sheet' });
+  assert.deepEqual(send(JSON.stringify({ token: 'test-token', action: 'pull' })), { ok: true, state: null });
+  assert.deepEqual(opened, ['test-sheet']);
+});
+
+test('bez SHEET_ID se použije tabulka, ke které skript patří', () => {
+  const { send, opened } = loadBackend('test-token');
+  send(JSON.stringify({ token: 'test-token', action: 'pull' }));
+  assert.deepEqual(opened, ['active']);
 });

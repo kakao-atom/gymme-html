@@ -69,8 +69,14 @@ function toRow(t, r) {
   return t.cols.map(c => c === 'deleted' ? !!r.deleted : (r[c] === undefined || r[c] === null ? '' : r[c]));
 }
 
+// Samostatný skript: ID tabulky je ve vlastnosti SHEET_ID. Skript vytvořený z tabulky ji nepotřebuje.
+function spreadsheet() {
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
 function sheet(name, cols) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = spreadsheet();
   let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(cols); sh.setFrozenRows(1); }
   return sh;
@@ -87,7 +93,7 @@ function writeState(state) {
 }
 
 function readState() {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STATE_SHEET);
+  const sh = spreadsheet().getSheetByName(STATE_SHEET);
   if (!sh || sh.getLastRow() < 2) return null;
   const s = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues()
     .filter(v => v[1] !== '').sort((a, b) => a[0] - b[0]).map(v => String(v[1]).slice(1)).join('');
