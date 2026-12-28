@@ -1,4 +1,5 @@
 // Zdroj: Gymme/Views/WorkoutTab/WorkoutView.swift
+import { FEATURES } from '../../core/features.js';
 import { dayTools } from '../../domain/context.js';
 import { tabHeader } from '../../ui/components.js';
 import { createWakeLock } from '../../ui/wake-lock.js';
@@ -27,7 +28,7 @@ export function createTrainingView(app) {
         selected = next === app.today() ? null : next;
         app.render();
       };
-      return [tabHeader('Trénink', 'dumbbell'), showReadiness ? readinessCard(app) : null, showRank ? rankCard(app) : null,
+      return [tabHeader('Trénink', 'dumbbell'), FEATURES.readiness && showReadiness ? readinessCard(app) : null, FEATURES.rank && showRank ? rankCard(app) : null,
         dateCard(app, day, selectDay), bodyWidget(), dayPlanCard(app, day)];
     },
     footer: () => (workout.get() ? active.footer() : null),

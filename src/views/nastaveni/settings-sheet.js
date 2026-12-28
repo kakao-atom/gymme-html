@@ -1,5 +1,6 @@
 // Zdroj: Gymme/Views/SettingsView.swift, Gymme/Views/OneRepMaxSection.swift
 import { parseNumber, formatWeight } from '../../domain/format.js';
+import { FEATURES } from '../../core/features.js';
 import { MEDAL_THEMES } from '../../domain/rank.js';
 import { MIN_BASELINE_DAYS } from '../../domain/readiness.js';
 import { buildCalendar } from '../../domain/reminders.js';
@@ -89,9 +90,9 @@ function remindersSection(app) {
 function displaySection(app) {
   const { settings } = app.state();
   return card({}, el('h2', { textContent: 'Zobrazení' }), segmented('Režim', SCHEMES, settings.colorScheme, (colorScheme) => app.updateSettings({ colorScheme })),
-    toggle('show-readiness', 'Zobrazovat Připravenost', settings.showReadiness, (showReadiness) => app.updateSettings({ showReadiness })),
-    toggle('show-rank', 'Zobrazovat Rank', settings.showRank, (showRank) => app.updateSettings({ showRank })),
-    field('Téma medailí', select('medal-theme', Object.entries(MEDAL_THEMES), settings.medalTheme, (medalTheme) => app.updateSettings({ medalTheme }))));
+    FEATURES.readiness ? toggle('show-readiness', 'Zobrazovat Připravenost', settings.showReadiness, (showReadiness) => app.updateSettings({ showReadiness })) : null,
+    FEATURES.rank ? [toggle('show-rank', 'Zobrazovat Rank', settings.showRank, (showRank) => app.updateSettings({ showRank })),
+    field('Téma medailí', select('medal-theme', Object.entries(MEDAL_THEMES), settings.medalTheme, (medalTheme) => app.updateSettings({ medalTheme })))] : null);
 }
 
 /** Průběh synchronizace překreslí jen svou kartu, aby nesmazal rozepsané hodnoty v jiných polích. */
@@ -100,7 +101,7 @@ export const refreshSyncSection = (app, data) => document.getElementById(SYNC_ID
 /** data = { engine, backup, connect, disconnect, restore, ping, importFile, storageText, startOnboarding } */
 export function openSettings(app, data) {
   openSheet({ title: 'Nastavení', className: 'tall', closeLabel: 'Hotovo', render: (sheet) => ({ body: [
-    trainingSection(app, data), maxesSection(app), readinessSection(app), remindersSection(app), displaySection(app), el('div', { id: SYNC_ID }, syncSection(app, data)), dataSection(app, data),
+    trainingSection(app, data), maxesSection(app), FEATURES.readiness ? readinessSection(app) : null, remindersSection(app), displaySection(app), el('div', { id: SYNC_ID }, syncSection(app, data)), dataSection(app, data),
     card({}, el('h2', { textContent: 'Ostatní' }), row(el('span', { textContent: 'Verze' }), spacer(), el('span', { className: 'muted', textContent: VERSION })),
       button('Resetovat tutoriál', () => {
         sheet.close();
