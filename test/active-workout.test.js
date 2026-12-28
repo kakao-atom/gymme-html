@@ -32,7 +32,7 @@ test('předvyplnění: cíl, jinak minulá série, jinak nula', () => {
 test('odkliknutí prázdné série ji doplní z předvyplnění', () => {
   const card = cardOf(plan([newSet('T', { reps: '5' })]));
   const { card: done, isNew, row } = completeRow(card, card.sets[0].id, new Date('2026-12-28T10:00:00Z'));
-  assert.deepEqual([row.weight, row.reps, row.completedAt, isNew], ['92.5', '5', '2026-12-28T10:00:00.000Z', true]);
+  assert.deepEqual([row.weight, row.reps, row.completedAt, isNew], ['92,5', '5', '2026-12-28T10:00:00.000Z', true]);
   const again = completeRow(updateRow(done, row.id, { reps: '6' }), row.id, new Date('2026-12-28T11:00:00Z'));
   assert.equal(again.isNew, false);
   assert.equal(again.row.completedAt, '2026-12-28T10:00:00.000Z');
@@ -66,7 +66,7 @@ test('výměna cviku smaže jen váhy', () => {
 test('uložený záznam jde načíst zpět beze ztráty přesnosti', () => {
   const entry = makeEntry(BENCH, [makeSet('T', 82.25, 5, { completedAt: '2026-12-01T10:00:00.000Z' }), makeSet('R', 40, 8), makeSet('L', 0, 0, { durationSeconds: 30 })], { phase: 'volume', legacyName: 'Bench press' });
   const card = cardFromEntry(entry, { date: '2026-12-01', hint: null, note: 'pozn.' });
-  assert.deepEqual(card.sets.map((row) => [row.setType, row.weight, row.reps, row.duration]), [['R', '40', '8', ''], ['T', '82.25', '5', ''], ['L', '', '', '30']]);
+  assert.deepEqual(card.sets.map((row) => [row.setType, row.weight, row.reps, row.duration]), [['R', '40', '8', ''], ['T', '82,25', '5', ''], ['L', '', '', '30']]);
   assert.deepEqual(card.sets.map((row) => row.isCompletedAtBackfilled), [true, false, true]);
   assert.deepEqual([card.id, card.phase, card.legacyName, card.note], [entry.id, 'volume', 'Bench press', 'pozn.']);
 });

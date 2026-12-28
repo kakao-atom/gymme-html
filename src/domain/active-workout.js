@@ -7,6 +7,9 @@ import { lastPerformance, performanceSummary, readinessAdvice, suggestedWeight }
 import { isBodyweight, leadingNumber, resolvedSetPlan, restAfter, sideLabel, workingRepsTargets } from './plan.js';
 import { holdLabel, REST_SECONDS } from './rest.js';
 import { planAdvice, targetWeights, weightStep } from './weight-planner.js';
+
+/** Hodnota do pole s českou čárkou, bez zaokrouhlení. */
+const decimalText = (value) => String(value).replace('.', ',');
 import { calc1RM, displaySets, isHold, isWarmup } from './workout.js';
 
 const newRow = (over = {}) => ({
@@ -62,7 +65,7 @@ export function cardFromEntry(entry, { date, hint, note = '' }) {
     restSeconds: set.restSeconds ?? REST_SECONDS,
     // starší série bez času uložení platí za hotové, dopočtený čas se ale nikam nezapisuje
     completedAt: set.completedAt ?? date, isCompletedAtBackfilled: !set.completedAt,
-    weight: set.durationSeconds != null && set.weight === 0 ? '' : String(set.weight),
+    weight: set.durationSeconds != null && set.weight === 0 ? '' : decimalText(set.weight),
     reps: isHold(set) ? '' : String(set.reps),
     holdSeconds: set.durationSeconds, duration: set.durationSeconds == null ? '' : String(set.durationSeconds),
     isWeightOptional: set.weight === 0 || set.durationSeconds != null,
@@ -141,7 +144,7 @@ export function isFilled(row) {
 /** Doplní prázdná pole z předvyplnění. */
 export function prefillRow(row, placeholders) {
   const target = parseNumber(placeholders.weight) ?? (row.holdSeconds == null ? row.targetWeight : null);
-  const weight = row.weight === '' && target > 0 ? formatWeight(target).replace(',', '.') : row.weight;
+  const weight = row.weight === '' && target > 0 ? decimalText(target) : row.weight;
   if (row.holdSeconds != null) return { ...row, weight, duration: row.duration || String(row.holdSeconds) };
   const reps = leadingNumber(placeholders.reps) ?? row.targetReps;
   return { ...row, weight, reps: row.reps === '' && reps > 0 ? String(reps) : row.reps };
