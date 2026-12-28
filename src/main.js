@@ -4,11 +4,12 @@ import { dayOf } from './core/dates.js';
 import { openDb } from './core/idb.js';
 import { parseState } from './core/state.js';
 import { createAutosave, createStorage, MIRROR_KEY } from './core/storage.js';
+import { runPlace } from './core/run-place.js';
 import { openSetupLink, readSetupLink } from './core/setup-link.js';
 import { createStore } from './core/store.js';
 import { createSyncEngine } from './core/sync-engine.js';
 import { isNewer } from './core/sync.js';
-import { activePeople } from './domain/people.js';
+import { needsOwner, personName } from './domain/people.js';
 import { createSeedState } from './seed/seed-state.js';
 import { jumpOnEnter } from './ui/keyboard.js';
 import { keepSoundReady } from './ui/rest-alarm.js';
@@ -40,7 +41,10 @@ const data = {
   ...actions, engine,
   async connect(connection) {
     const isDone = await actions.connect(engine, connection);
-    if (isDone && activePeople(store.get()).length > 1) openDeviceOwner(app);
+    if (!isDone) return isDone;
+    const { personId } = connection;
+    if (needsOwner(store.get(), personId)) openDeviceOwner(app);
+    else if (personId) toast(`Připojeno. Telefon patří: ${personName(store.get(), personId)}.`);
     return isDone;
   },
   importFile: (file) => actions.importFile(file, engine),

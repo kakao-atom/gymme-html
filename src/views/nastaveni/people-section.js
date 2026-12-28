@@ -1,11 +1,9 @@
 // Nastavení → Lidé: kdo appku používá a komu patří tohle zařízení.
-import { activePeople, addPerson, archivePerson, COLOR_COUNT, DEFAULT_NAME, deviceOf, personColor, recolorPerson, renamePerson } from '../../domain/people.js';
+import { activePeople, addPerson, archivePerson, COLOR_COUNT, DEFAULT_NAME, deviceOf, personColor, recolorPerson, renamePerson, setDevice, SHARED } from '../../domain/people.js';
 import { button, card, field, iconButton, muted, row, select } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { ask, askText, openSheet, toast } from '../../ui/sheet.js';
 import { personDot } from '../person-switch.js';
-
-const SHARED = 'shared';
 
 /** Změna lidí; špatné jméno se jen ohlásí. */
 function change(app, action) {
@@ -45,12 +43,6 @@ function openPerson(app, personId) {
         onclick: () => change(app, (state) => recolorPerson(state, personId, color)) }))),
       button(person.isArchived ? 'Vrátit do výběru' : 'Archivovat', archive, { kind: 'outline' })] };
   } });
-}
-
-export function setDevice(state, value) {
-  const { device } = state.settings;
-  const next = value === SHARED ? { ...device, isShared: true, personId: null } : { ...device, isShared: false, personId: value };
-  return { ...state, settings: { ...state.settings, device: next } };
 }
 
 export function deviceField(app) {
