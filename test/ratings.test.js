@@ -7,7 +7,7 @@ import { validateState } from '../src/core/validate.js';
 import { addWorkingRow } from '../src/domain/active-workout.js';
 import { renameReferences } from '../src/domain/catalog.js';
 import { newExercise, newSet, restDay } from '../src/domain/plan.js';
-import { isCardDone, lastEffort, needsFeedback, ratingList, ratingOf, setRating, showsRating } from '../src/domain/ratings.js';
+import { isCardDone, lastEffort, needsFeedback, ratingList, ratingOf, setRating, showsEffort, showsRating } from '../src/domain/ratings.js';
 import { createWorkout } from '../src/views/trenink/workout.js';
 import { mergePhone } from '../tools/ios-export/upload.mjs';
 import { describePlan } from '../tools/plan.mjs';
@@ -94,6 +94,17 @@ test('náročnost se ukáže až po celém cviku a po přidání série zase zmi
   assert.equal(isCardDone(card()), true);
   workout.changeCard(card().id, addWorkingRow);
   assert.equal(isCardDone(card()), false);
+});
+
+test('u cviku jen s rozehřátím se náročnost neukáže a na nic se nečeká', () => {
+  const done = (setType, over = {}) => ({ setType, tag: 'normal', completedAt: '2026-12-28T10:00:00Z', isSkipped: false, ...over });
+  const card = (...sets) => ({ sets, effort: null, isRatingClosed: true });
+  assert.equal(showsEffort(card(done('R'), done('R'))), false);
+  assert.equal(needsFeedback(card(done('R')), null), false);
+  assert.equal(showsRating({ ...card(done('R')), isRatingClosed: false }, null), true);
+  assert.equal(showsEffort(card(done('R'), done('T', { completedAt: null, isSkipped: true }))), false);
+  assert.deepEqual(['T', 'L', 'D'].map((type) => showsEffort(card(done('R'), done(type)))), [true, true, true]);
+  assert.equal(showsEffort(card(done('R'), done('T', { completedAt: null }))), false);
 });
 
 test('potvrzení bez hvězdiček řádek schová jen pro tenhle trénink', () => {

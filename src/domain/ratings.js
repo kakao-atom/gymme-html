@@ -2,6 +2,7 @@
 // - Oblíbenost cviku: jednou pro člověka a cvik, { [personId]: { [cvik]: { stars, note, ratedOn } } } ve `state.exerciseRatings`.
 // - Náročnost: pokaždé, u cviku v tréninku (`entry.effort`), tedy vedle vah, se kterými se cvičilo.
 import { isClosed } from './group-workout.js';
+import { isWarmup } from './workout.js';
 
 export const MAX_STARS = 5;
 export const STAR_LABELS = ['', 'Špatný, vyměnit', 'Spíš ne', 'V pohodě', 'Dobrý', 'Oblíbený, nechat'];
@@ -27,10 +28,13 @@ export const ratingList = (state, personId) => Object.entries(state.exerciseRati
 /** Všechny série jsou odkliknuté nebo vynechané a aspoň jedna se opravdu odcvičila. */
 export const isCardDone = (card) => card.sets.every(isClosed) && card.sets.some((row) => row.completedAt);
 
+/** Náročnost se hodnotí až po celém cviku a jen když se odcvičila i jiná než rozehřívací série. */
+export const showsEffort = (card) => isCardDone(card) && card.sets.some((row) => row.completedAt && !isWarmup(row));
+
 /** Řádek s hvězdičkami: sám jen u hotového a ještě neohodnoceného cviku, jinak na vyžádání. */
 export const showsRating = (card, saved) => Boolean(card.isRatingOpen || (isCardDone(card) && !saved?.stars && !card.isRatingClosed));
 
-export const needsFeedback = (card, saved) => isCardDone(card) && (!card.effort || showsRating(card, saved));
+export const needsFeedback = (card, saved) => isCardDone(card) && ((showsEffort(card) && !card.effort) || showsRating(card, saved));
 
 /** Naposledy zapsaná náročnost cviku: { date, effort, sets }. */
 export function lastEffort(sessions, name) {

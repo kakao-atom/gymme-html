@@ -5,7 +5,7 @@ import {
 } from '../../domain/active-workout.js';
 import { closedCount, hasOpenRows } from '../../domain/group-workout.js';
 import { personName } from '../../domain/people.js';
-import { EFFORT_LABELS, isCardDone, ratingOf, showsRating } from '../../domain/ratings.js';
+import { EFFORT_LABELS, ratingOf, showsEffort, showsRating } from '../../domain/ratings.js';
 import { sideLabel } from '../../domain/plan.js';
 import { techniqueLabel } from '../../domain/training.js';
 import { SET_TYPES, weightLabel } from '../../domain/workout.js';
@@ -108,7 +108,7 @@ export function createActivePanel(app) {
       starPicker(card.id, stars, (next) => workout.editRating(card.id, { stars: next })),
       iconButton('check', 'Potvrdit hodnocení cviku', () => workout.confirmRating(card.id), { className: 'todo', size: 20 }));
   }
-  /** Náročnost dnešního výkonu, po docvičení je vidět pořád. */
+  /** Náročnost dnešního výkonu, po docvičení je vidět pořád. U cviku jen s rozehřátím se neukáže. */
   const effortRow = (card) => el('div', { className: 'effort-row' },
     line(el('small', { textContent: 'Jak těžké to bylo' }), spacer(), el('small', { className: 'strong', textContent: EFFORT_LABELS[card.effort ?? 0] })),
     effortPicker(card.id, card.effort, (effort) => workout.setEffort(card.id, effort)));
@@ -128,7 +128,7 @@ export function createActivePanel(app) {
       isGroup() ? turnTabs(index, shown) : null, loadHint(card.hint, card.note),
       el('div', { className: 'set-row set-head', 'aria-hidden': 'true' }, ['Typ', weightLabel(card.name), repsLabel, '', ''].map((textContent) => el('small', { textContent }))),
       card.sets.map((set) => setRow(card, set)),
-      showsRating(card, saved) ? ratingRow(card) : null, isCardDone(card) ? effortRow(card) : null,
+      showsRating(card, saved) ? ratingRow(card) : null, showsEffort(card) ? effortRow(card) : null,
       el('small', { id: `estimate-${card.id}`, className: 'estimate', textContent: estimateText(card) }),
       el('div', { className: 'add-row' },
         button('Rozehřátí', () => workout.changeCard(card.id, addWarmupRow), { kind: 'text warmup', iconName: 'plus' }),
