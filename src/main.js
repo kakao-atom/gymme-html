@@ -11,6 +11,7 @@ import { isNewer } from './core/sync.js';
 import { activePeople } from './domain/people.js';
 import { createSeedState } from './seed/seed-state.js';
 import { jumpOnEnter } from './ui/keyboard.js';
+import { keepSoundReady } from './ui/rest-alarm.js';
 import { toast } from './ui/sheet.js';
 import { createChartsView } from './views/grafy/charts-view.js';
 import { createHistoryView } from './views/historie/history-view.js';
@@ -70,6 +71,7 @@ function adoptOtherTab({ key, newValue }) {
 
 app.render();
 jumpOnEnter(root);
+keepSoundReady(() => Boolean(workout.get()));
 engine.subscribe(() => refreshSyncSection(app, data));
 if (loaded.problems.length) toast(`Část uložených dat nešla načíst (${loaded.problems.join(', ')}).`, true);
 

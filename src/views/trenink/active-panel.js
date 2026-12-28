@@ -15,7 +15,6 @@ import { setCountLabel, setsSummary } from '../../ui/format.js';
 import { makeSortable } from '../../ui/gestures.js';
 import { holdToSort, scrollPage } from '../../ui/hold-sort.js';
 import { icon, muscleIcon } from '../../ui/icons.js';
-import { unlockSound } from '../../ui/rest-alarm.js';
 import { ask, toast } from '../../ui/sheet.js';
 import { openExercisePicker } from '../exercise-picker.js';
 import { loadHint, planDayHeader } from '../plan-parts.js';
@@ -63,7 +62,6 @@ export function createActivePanel(app) {
   }
 
   const complete = (card, set) => {
-    unlockSound();
     if (!workout.complete(card.id, set.id)) toast('Doplň váhu a opakování.', true);
   };
 
