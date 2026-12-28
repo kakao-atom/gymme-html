@@ -15,6 +15,7 @@ import { openReadinessForm } from '../trenink/readiness-card.js';
 import { openCatalog } from './catalog-sheet.js';
 import { dataSection, syncSection } from './data-section.js';
 import { peopleSection } from './people-section.js';
+import { openRatings } from './ratings-sheet.js';
 import { personSwitch } from '../person-switch.js';
 import { openMigration } from './migration-sheet.js';
 
@@ -28,7 +29,7 @@ const link = (label, onclick) => el('button', { type: 'button', className: 'link
 function trainingSection(app, data) {
   return card({}, el('h2', { textContent: 'Trénink' }), segmented('Jednotky váhy', [['kg', 'kg'], ['lbs', 'lbs']], app.state().settings.weightUnit, (weightUnit) => app.updateSettings({ weightUnit })),
     muted('Váhy se zapisují a ukazují v kg. Volba se jen uloží, nic se nepřepočítává (stejně jako v iPhone verzi).'),
-    link('Kategorie cviků', () => openCatalog(app)), link('Převod starých názvů cviků', () => openMigration(app, data)));
+    link('Hodnocení cviků', () => openRatings(app)), link('Kategorie cviků', () => openCatalog(app)), link('Převod starých názvů cviků', () => openMigration(app, data)));
 }
 
 /** „Odhad z historie: 114 kg (4. 11., 90×8)“ */

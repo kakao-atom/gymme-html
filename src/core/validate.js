@@ -40,7 +40,7 @@ function checkPeople(people, state) {
   const isUnknown = (id) => !known.has(id);
   const unknown = [
     ...PERSONAL.flatMap((key) => (Array.isArray(state[key]) ? state[key] : []).map((item) => item.personId)),
-    ...['oneRepMax', 'healthBaseline', 'weightTargets'].flatMap((key) => Object.keys(state[key] ?? {}))].filter(isUnknown);
+    ...['oneRepMax', 'healthBaseline', 'weightTargets', 'exerciseRatings'].flatMap((key) => Object.keys(state[key] ?? {}))].filter(isUnknown);
   return [
     ...(people.some((person) => !person.isArchived) ? [] : ['lidé: chybí aspoň jeden člověk']),
     ...people.filter((person) => typeof person.name !== 'string' || !person.name).map((person) => `lidé: ${person.id} nemá jméno`),
@@ -55,6 +55,17 @@ function checkTargets(targets) {
     && target.weights.every((weight) => Number.isFinite(weight) && weight > 0);
   return Object.values(targets).flatMap((exercises) => Object.entries(exercises ?? {})).flatMap(([name, phases]) => (
     Object.entries(phases ?? {}).filter(([, target]) => !isValid(target)).map(([phase]) => `cílová váha ${name} (${phase}) je neplatná`)));
+}
+
+const isStep = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
+
+/** Nepovinná část: { člověk: { cvik: { stars, note, ratedOn } } } */
+function checkRatings(ratings) {
+  if (ratings === undefined) return [];
+  if (!isObject(ratings)) return ['hodnocení cviků není objekt'];
+  const isValid = (rating) => isDay(rating?.ratedOn) && (rating.stars === null || isStep(rating.stars)) && typeof rating.note === 'string';
+  return Object.values(ratings).flatMap((exercises) => Object.entries(exercises ?? {}))
+    .filter(([, rating]) => !isValid(rating)).map(([name]) => `hodnocení cviku ${name} je neplatné`);
 }
 
 function checkProgram(program) {
@@ -81,6 +92,8 @@ export function validateState(state) {
     ...(isObject(state.program) ? checkProgram(state.program) : []),
     ...(Array.isArray(state.people) ? [...checkUnique(state.people, 'lidé'), ...checkPeople(state.people, state)] : []),
     ...checkTargets(state.weightTargets),
+    ...checkRatings(state.exerciseRatings),
+    ...entries.filter((entry) => entry.effort != null && !isStep(entry.effort)).map((entry) => `cvik ${entry.id}: neplatná náročnost ${entry.effort}`),
     ...checkUnique(sessions, 'tréninky'),
     ...checkUnique(entries, 'cviky v trénincích'),
     ...checkUnique(sets, 'série'),

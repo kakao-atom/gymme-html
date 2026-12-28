@@ -165,7 +165,7 @@ export const mapPlannedExercises = (program, change) => ({
 export const mapEntries = (sessions, change) => (
   sessions.map((session) => ({ ...session, entries: session.entries.map(change) })));
 
-/** Posune cíle aliasů, ruční maxima a cílové váhy na nové názvy. */
+/** Posune cíle aliasů, ruční maxima a cílové váhy a hodnocení na nové názvy. */
 export function renameReferences(state, renames) {
   const target = (name) => renames[name] ?? name;
   const renamed = (byPerson) => Object.fromEntries(Object.entries(byPerson).map(([personId, values]) => (
@@ -175,6 +175,7 @@ export function renameReferences(state, renames) {
     aliases: Object.fromEntries(Object.entries(state.aliases).map(([old, name]) => [old, target(name)])),
     oneRepMax: renamed(state.oneRepMax),
     ...(state.weightTargets ? { weightTargets: renamed(state.weightTargets) } : {}),
+    ...(state.exerciseRatings ? { exerciseRatings: renamed(state.exerciseRatings) } : {}),
   };
 }
 

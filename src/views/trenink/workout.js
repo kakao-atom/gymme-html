@@ -6,6 +6,7 @@ import { dayTools } from '../../domain/context.js';
 import { alignCards, hasOpenRows, shownPerson, skipRow } from '../../domain/group-workout.js';
 import { changeAs, deviceOf, personView } from '../../domain/people.js';
 import { finishWorkout, persistCards } from '../../domain/persistence.js';
+import { isCardDone, needsFeedback, ratingOf, setRating } from '../../domain/ratings.js';
 import { extendRest } from '../../domain/rest.js';
 import { isFinished, sessionOn } from '../../domain/workout.js';
 
@@ -93,14 +94,31 @@ export function createWorkout({ store, local, now, today }) {
     };
     patchCards((cards, personId) => [...cards.map((card) => completed(personId, card)), ...missing.map((makeCard) => makeCard(personId))]);
   }
+  const findCard = (cardId) => draft.cards[ownerOf(cardId)].find((card) => card.id === cardId);
+  const isWaiting = ({ personId, card }) => needsFeedback(card, ratingOf(store.get(), personId, card.name));
+  /** Kdo hodnotil, uvolní kartu dalšímu, až má vyplněné oboje. */
+  function releaseCard(cardId) {
+    if (draft.people.length > 1 && !isWaiting({ personId: ownerOf(cardId), card: findCard(cardId) })) patch({ chosen: withoutChoice(cardId) });
+  }
   const saveOptions = () => ({ day: draft.day, now: now(), groupId: draft.groupId, removedIds: draft.removedIds });
+
+  const persist = (personId) => {
+    const options = { ...saveOptions(), cards: draft.cards[personId] };
+    store.update((state) => changeAs(state, personId, (view) => persistCards(view, options)));
+  };
+  const draftRating = (personId, card) => {
+    const { stars = null, note = '' } = card.rating ?? ratingOf(store.get(), personId, card.name) ?? {};
+    return { stars, note };
+  };
+  const saveRatings = (state, people, cards) => people.flatMap((personId) => cards[personId].filter((card) => card.rating).map((card) => ({ personId, card })))
+    .reduce((next, { personId, card }) => setRating(next, personId, card.name, card.rating, today()), state);
 
   return {
     get: () => draft,
     cards: (personId) => draft.cards[personId],
     lanes,
     /** Čí série ukazuje karta s daným pořadím. */
-    shown: (index) => shownPerson(lanes(index), draft.chosen[draft.cards[draft.people[0]][index].slot]),
+    shown: (index) => shownPerson(lanes(index), draft.chosen[draft.cards[draft.people[0]][index].slot], isWaiting),
     show: (index, personId) => patch({ chosen: { ...draft.chosen, [draft.cards[personId][index].slot]: personId } }),
     canFinish, changeCard,
     subscribe(listener) { listeners = [...listeners, listener]; },
@@ -147,9 +165,26 @@ export function createWorkout({ store, local, now, today }) {
       patch({
         cards: { ...draft.cards, [personId]: cards }, chosen: withoutChoice(cardId),
         rests: { ...draft.rests, [personId]: done.isNew ? nextRest : draft.rests[personId] ?? null } });
-      const options = saveOptions();
-      store.update((state) => changeAs(state, personId, (view) => persistCards(view, { ...options, cards })));
+      persist(personId);
       return true;
+    },
+    /** Náročnost cviku v tomhle tréninku. Ukládá se hned, stejně jako odkliknutá série. */
+    setEffort(cardId, effort) {
+      const personId = ownerOf(cardId);
+      changeCard(cardId, (card) => ({ ...card, effort }));
+      if (isCardDone(findCard(cardId))) persist(personId);
+      releaseCard(cardId);
+    },
+    /** Rozepsané hodnocení cviku: { stars, note }, uloží ho až potvrzení nebo konec tréninku. */
+    rating: (cardId) => draftRating(ownerOf(cardId), findCard(cardId)),
+    editRating: (cardId, change) => changeCard(cardId, (card) => ({ ...card, rating: { ...draftRating(ownerOf(cardId), card), ...change } })),
+    toggleRating: (cardId) => changeCard(cardId, (card) => ({ ...card, rating: null, isRatingOpen: !card.isRatingOpen })),
+    confirmRating(cardId) {
+      const personId = ownerOf(cardId);
+      const card = findCard(cardId);
+      if (card.rating) store.update((state) => setRating(state, personId, card.name, card.rating, today()));
+      changeCard(cardId, (item) => ({ ...item, rating: null, isRatingOpen: false, isRatingClosed: true }));
+      releaseCard(cardId);
     },
     /** Vynechá sérii, aby se na člověka nečekalo. */
     skipSet(cardId) {
@@ -168,7 +203,7 @@ export function createWorkout({ store, local, now, today }) {
         session.date !== day || session.finishedAt || !groupId || session.groupId !== groupId)) });
       const save = (personId) => (view) => (
         hasSets(personId) ? finishWorkout(view, { ...options, cards: cards[personId], isEditing: editing[personId] }) : dropEmpty(view));
-      store.update((state) => people.reduce((next, personId) => changeAs(next, personId, save(personId)), state));
+      store.update((state) => people.reduce((next, personId) => changeAs(next, personId, save(personId)), saveRatings(state, people, cards)));
       patch({ rests: {}, editing: forPeople(people, () => true) });
       return true;
     },
