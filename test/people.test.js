@@ -4,7 +4,7 @@ import { createEmptyState, normalizeState, summarize } from '../src/core/state.j
 import { validateState } from '../src/core/validate.js';
 import { dayTools } from '../src/domain/context.js';
 import {
-  activePeople, addPerson, archivePerson, changeAs, deviceOf, FIRST_PERSON_ID, personView, renamePerson, viewedPersonId,
+  activePeople, addPeople, addPerson, archivePerson, changeAs, deviceOf, FIRST_PERSON_ID, personInitials, personView, renamePerson, viewedPersonId,
 } from '../src/domain/people.js';
 import { finishWorkout } from '../src/domain/persistence.js';
 import { cardFromPick } from '../src/domain/active-workout.js';
@@ -98,4 +98,26 @@ test('telefon má svého člověka, společné zařízení nikoho', () => {
   assert.equal(viewedPersonId(device({ personId: 'P2' }), null), 'P2');
   assert.equal(viewedPersonId(device({ personId: 'P2' }), 'P1'), 'P1');
   assert.equal(viewedPersonId(device({ isShared: true, viewId: 'P2' }), null), 'P2');
+});
+
+test('víc lidí najednou: čárky, prázdná místa, už známá jména', () => {
+  const added = addPeople(makeState(), 'Karel, Karla,, já ,karel');
+  assert.deepEqual(added.people.map((person) => person.name), ['Já', 'Karel', 'Karla']);
+  assert.equal(new Set(added.people.map((person) => person.color)).size, 3);
+  assert.equal(new Set(added.people.map((person) => person.id)).size, 3);
+  assert.equal(addPeople(makeState(), 'Karel').people.length, 2);
+  assert.throws(() => addPeople(added, 'Karel, Karla'), /Všichni už tu jsou/);
+  assert.throws(() => addPeople(added, 'Karel'), /už tu je/);
+  assert.throws(() => addPeople(added, ' , '), /Zadej jméno/);
+});
+
+test('iniciály rozliší jména se stejným začátkem', () => {
+  const initials = (...names) => {
+    const people = names.map((name, index) => ({ id: String(index), name, isArchived: false }));
+    return people.map((person) => personInitials(person, people));
+  };
+  assert.deepEqual(initials('Eva', 'karel', 'Karla'), ['E', 'Ke', 'Kl']);
+  assert.deepEqual(initials('Jan', 'Jana'), ['J', 'Ja']);
+  const archived = [{ id: '1', name: 'Karel', isArchived: false }, { id: '2', name: 'Karla', isArchived: true }];
+  assert.equal(personInitials(archived[0], archived), 'K');
 });

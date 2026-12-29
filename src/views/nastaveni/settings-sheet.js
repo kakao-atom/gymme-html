@@ -1,12 +1,13 @@
 // Zdroj: Gymme/Views/SettingsView.swift, Gymme/Views/OneRepMaxSection.swift
 import { parseNumber, formatWeight } from '../../domain/format.js';
 import { FEATURES } from '../../core/features.js';
+import { activePeople, personName } from '../../domain/people.js';
 import { MEDAL_THEMES } from '../../domain/rank.js';
 import { MIN_BASELINE_DAYS } from '../../domain/readiness.js';
 import { buildCalendar } from '../../domain/reminders.js';
 import { estimate } from '../../domain/weight-planner.js';
 import { MAIN_LIFTS, programExerciseName } from '../../seed/four-week-program.js';
-import { button, card, field, muted, row, segmented, select, spacer, textInput, toggle } from '../../ui/components.js';
+import { button, field, muted, row, segmented, select, spacer, textInput, toggle } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { testSound } from '../../ui/rest-alarm.js';
@@ -17,6 +18,7 @@ import { openCatalog } from './catalog-sheet.js';
 import { dataSection, syncSection } from './data-section.js';
 import { peopleSection } from './people-section.js';
 import { openRatings } from './ratings-sheet.js';
+import { section } from './section.js';
 import { personSwitch } from '../person-switch.js';
 import { openMigration } from './migration-sheet.js';
 
@@ -36,7 +38,7 @@ async function trySound() {
 const link = (label, onclick) => el('button', { type: 'button', className: 'link', onclick }, el('span', { className: 'grow', textContent: label }), icon('right', 14));
 
 function trainingSection(app, data) {
-  return card({}, el('h2', { textContent: 'Trénink' }), segmented('Jednotky váhy', [['kg', 'kg'], ['lbs', 'lbs']], app.state().settings.weightUnit, (weightUnit) => app.updateSettings({ weightUnit })),
+  return section('training', 'Trénink', { summary: 'Jednotky, zvuk, cviky' }, segmented('Jednotky váhy', [['kg', 'kg'], ['lbs', 'lbs']], app.state().settings.weightUnit, (weightUnit) => app.updateSettings({ weightUnit })),
     muted('Váhy se zapisují a ukazují v kg. Volba se jen uloží, nic se nepřepočítává (stejně jako v iPhone verzi).'),
     button('Vyzkoušet zvuk pauzy', trySound, { kind: 'outline' }), muted('Na iPhonu pípá jen s vypnutým tichým režimem a s otevřeným Gymme. Hudbu nezastaví.'),
     link('Hodnocení cviků', () => openRatings(app)), link('Kategorie cviků', () => openCatalog(app)), link('Převod starých názvů cviků', () => openMigration(app, data)));
@@ -59,7 +61,7 @@ export function setOneRepMax(state, name, text) {
 
 function maxesSection(app) {
   const { catalog, sessions, oneRepMax } = app.personal();
-  return card({}, el('h2', { textContent: 'Maxima (1RM)' }), personSwitch(app), MAIN_LIFTS.map((key) => {
+  return section('maxes', 'Maxima (1RM)', { summary: activePeople(app.state()).length > 1 ? personName(app.state(), app.person()) : '' }, personSwitch(app), MAIN_LIFTS.map((key) => {
     const name = programExerciseName(key, catalog);
     const commit = (event) => app.updatePersonal((state) => setOneRepMax(state, name, event.target.value));
     return row(el('div', { className: 'grow' }, el('span', { textContent: LIFT_TITLES[key] }), el('small', { textContent: estimateText(estimate(name, app.today(), sessions)) })),
@@ -77,7 +79,7 @@ function readinessSection(app) {
       app.updatePersonal((state) => ({ ...state, healthBaseline: null }));
     }
   };
-  return card({}, el('h2', { textContent: 'Připravenost' }), button('Zadat dnešní hodnoty', () => openReadinessForm(app), { kind: 'outline' }),
+  return section('readiness', 'Připravenost', {}, button('Zadat dnešní hodnoty', () => openReadinessForm(app), { kind: 'outline' }),
     muted(days < MIN_BASELINE_DAYS ? `Tvůj normál: sebráno ${days} z ${MIN_BASELINE_DAYS} dní` : `Tvůj normál z ${days} dní`), values ? muted(values) : null,
     days ? button('Začít normál znovu', reset, { kind: 'text danger' }) : null);
 }
@@ -95,14 +97,14 @@ function remindersSection(app) {
     toast('Otevři soubor a přidej události do Kalendáře.');
   };
   const isOn = settings.workoutReminder.enabled || settings.measurementReminder.enabled;
-  return card({}, el('h2', { textContent: 'Připomínky' }), item('workoutReminder', 'Denní připomínka tréninku'), item('measurementReminder', 'Ranní připomínka měření'),
+  return section('reminders', 'Připomínky', { summary: isOn ? 'Zapnuté' : 'Vypnuté' }, item('workoutReminder', 'Denní připomínka tréninku'), item('measurementReminder', 'Ranní připomínka měření'),
     button('Aktualizovat připomínky', save, { kind: 'outline', disabled: !isOn }),
     muted('Připomínky hlídá Kalendář v telefonu. Tréninky se přidají na jeden cyklus programu dopředu, po změně plánu nebo na konci cyklu soubor vytvoř znovu.'));
 }
 
 function displaySection(app) {
   const { settings } = app.state();
-  return card({}, el('h2', { textContent: 'Zobrazení' }), segmented('Režim', SCHEMES, settings.colorScheme, (colorScheme) => app.updateSettings({ colorScheme })),
+  return section('display', 'Zobrazení', { summary: SCHEMES.find(([key]) => key === settings.colorScheme)?.[1] }, segmented('Režim', SCHEMES, settings.colorScheme, (colorScheme) => app.updateSettings({ colorScheme })),
     FEATURES.readiness ? toggle('show-readiness', 'Zobrazovat Připravenost', settings.showReadiness, (showReadiness) => app.updateSettings({ showReadiness })) : null,
     FEATURES.rank ? [toggle('show-rank', 'Zobrazovat Rank', settings.showRank, (showRank) => app.updateSettings({ showRank })),
     field('Téma medailí', select('medal-theme', Object.entries(MEDAL_THEMES), settings.medalTheme, (medalTheme) => app.updateSettings({ medalTheme })))] : null);
@@ -115,7 +117,7 @@ export const refreshSyncSection = (app, data) => document.getElementById(SYNC_ID
 export function openSettings(app, data) {
   openSheet({ title: 'Nastavení', className: 'tall', closeLabel: 'Hotovo', render: (sheet) => ({ body: [
     peopleSection(app, data), trainingSection(app, data), maxesSection(app), FEATURES.readiness ? readinessSection(app) : null, remindersSection(app), displaySection(app), el('div', { id: SYNC_ID }, syncSection(app, data)), dataSection(app, data),
-    card({}, el('h2', { textContent: 'Ostatní' }), row(el('span', { textContent: 'Verze' }), spacer(), el('span', { className: 'muted', textContent: VERSION })),
+    section('other', 'Ostatní', { summary: `Verze ${VERSION}` }, row(el('span', { textContent: 'Verze' }), spacer(), el('span', { className: 'muted', textContent: VERSION })),
       button('Resetovat tutoriál', () => {
         sheet.close();
         data.startOnboarding();

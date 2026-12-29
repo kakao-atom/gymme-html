@@ -1,9 +1,11 @@
 // Nastavení → Lidé: kdo appku používá a komu patří tohle zařízení.
-import { activePeople, addPerson, archivePerson, COLOR_COUNT, DEFAULT_NAME, deviceOf, personColor, recolorPerson, renamePerson, setDevice, SHARED } from '../../domain/people.js';
-import { button, card, field, iconButton, muted, row, select } from '../../ui/components.js';
+import { activePeople, addPeople, addPerson, archivePerson, COLOR_COUNT, DEFAULT_NAME, deviceOf, personColor, recolorPerson, renamePerson, setDevice, SHARED } from '../../domain/people.js';
+import { button, muted, row } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
+import { icon } from '../../ui/icons.js';
 import { ask, askText, openSheet, toast } from '../../ui/sheet.js';
-import { personDot } from '../person-switch.js';
+import { personAvatar } from '../person-switch.js';
+import { section } from './section.js';
 import { openPersonQr } from './person-qr.js';
 
 /** Změna lidí; špatné jméno se jen ohlásí. */
@@ -23,11 +25,12 @@ async function rename(app, person, title = 'Přejmenovat') {
   if (name) change(app, (state) => renamePerson(state, person.id, name));
 }
 
+/** Bezejmenný první člověk se napřed pojmenuje, aby se nepřidal podruhé pod svým jménem. */
 async function add(app) {
-  const name = await askText('Nový člověk', { label: 'Jméno', confirmLabel: 'Přidat' });
-  if (!name || !change(app, (state) => addPerson(state, name))) return;
   const unnamed = app.state().people.find((person) => person.name === DEFAULT_NAME);
-  if (unnamed) await rename(app, unnamed, `Jak se jmenuje „${DEFAULT_NAME}“?`);
+  if (unnamed) await rename(app, unnamed, 'Nejdřív: jak se jmenuješ ty?');
+  const names = await askText('Přidat lidi', { label: 'Jméno, víc lidí odděl čárkou', confirmLabel: 'Přidat' });
+  if (names) change(app, (state) => addPeople(state, names));
 }
 
 function phoneButton(app, data, person) {
@@ -44,7 +47,7 @@ function openPerson(app, data, personId) {
       if (change(app, (state) => archivePerson(state, personId, !person.isArchived))) sheet.close();
     };
     return { body: [
-      row(personDot(person), el('strong', { className: 'grow', textContent: person.name }), button('Přejmenovat', () => rename(app, person), { kind: 'text' })),
+      row(personAvatar(person, app.state().people, 'large'), el('strong', { className: 'grow person-title', textContent: person.name }), button('Přejmenovat', () => rename(app, person), { kind: 'text' })),
       el('div', { className: 'chips', role: 'group', 'aria-label': 'Barva' }, Array.from({ length: COLOR_COUNT }, (_, index) => index + 1).map((color) => el('button', {
         type: 'button', className: 'color-pick', 'aria-label': `Barva ${color}`, 'aria-pressed': String(color === person.color), style: { '--person': personColor({ color }) },
         onclick: () => change(app, (state) => recolorPerson(state, personId, color)) }))),
@@ -53,13 +56,25 @@ function openPerson(app, data, personId) {
   } });
 }
 
-export function deviceField(app) {
+/** Výběr majitele zařízení: dlaždice s lidmi a společný tablet. `selected` = ID, SHARED nebo null. */
+function ownerTiles(app, selected, onSelect) {
+  const people = activePeople(app.state());
+  const tile = (value, mark, label, color) => el('button', {
+    type: 'button', 'aria-pressed': String(value === selected), 'data-key': `owner-${value}`, style: { '--person': color }, onclick: () => onSelect(value) },
+  mark, el('span', { textContent: label }));
+  return el('div', { className: 'person-tiles', role: 'group', 'aria-label': 'Kdo používá tohle zařízení' },
+    people.map((person) => tile(person.id, personAvatar(person, people, 'large'), person.name, personColor(person))),
+    tile(SHARED, el('span', { className: 'avatar large', 'aria-hidden': 'true' }, icon('people', 22)), 'Všichni', 'var(--text-muted)'));
+}
+
+function deviceOwner(app) {
   const { isShared, personId } = deviceOf(app.state());
-  const options = [...activePeople(app.state()).map((person) => [person.id, person.name]), [SHARED, 'Všichni (společný tablet)']];
-  return field('Tohle zařízení používá', select('device-owner', options, isShared ? SHARED : personId, (value) => {
+  const choose = (value) => {
     app.setPerson(null);
     app.store.update((state) => setDevice(state, value));
-  }), isShared ? 'Před každým tréninkem se zaklikne, kdo cvičí.' : 'Na Tréninku i v grafech je předvybraný.');
+  };
+  return [el('h3', { textContent: 'Tohle zařízení používá' }), ownerTiles(app, isShared ? SHARED : personId, choose),
+    muted(isShared ? 'Společný tablet: před každým tréninkem se zaklikne, kdo cvičí.' : 'Na Tréninku i v grafech je předvybraný.')];
 }
 
 /** Po připojení tabulky: kdo z lidí v ní používá tohle zařízení. */
@@ -73,20 +88,19 @@ export function openDeviceOwner(app) {
       const name = await askText('Nový člověk', { label: 'Jméno', confirmLabel: 'Přidat' });
       if (name && change(app, (state) => addPerson(state, name))) choose(app.state().people.at(-1).id);
     };
-    return { body: [
-      activePeople(app.state()).map((person) => button([personDot(person), person.name], () => choose(person.id), { kind: 'secondary' })),
-      button('Někdo nový', addMe, { kind: 'outline', iconName: 'plus' }),
-      button('Všichni (společný tablet)', () => choose(SHARED), { kind: 'text' }),
-      muted('Změnit to jde kdykoli v Nastavení → Lidé.')] };
+    return { body: [ownerTiles(app, null, choose), button('Někdo nový', addMe, { kind: 'outline', iconName: 'plus' }),
+      muted('„Všichni“ je pro společný tablet. Změnit to jde kdykoli v Nastavení → Lidé.')] };
   } });
 }
 
 export function peopleSection(app, data) {
   const { people } = app.state();
-  return card({}, el('h2', { textContent: 'Lidé' }),
-    people.map((person) => row(personDot(person), el('span', { className: person.isArchived ? 'grow muted' : 'grow', textContent: person.isArchived ? `${person.name} (archiv)` : person.name }),
-      iconButton('pencil', `Upravit ${person.name}`, () => openPerson(app, data, person.id)))),
-    button('Přidat člověka', () => add(app), { kind: 'outline', iconName: 'plus' }),
-    activePeople(app.state()).length > 1 ? deviceField(app) : null,
+  const active = activePeople(app.state());
+  return section('people', 'Lidé', { summary: active.map((person) => person.name).join(', ') },
+    active.length > 1 ? [deviceOwner(app), el('h3', { textContent: 'Upravit' })] : null,
+    el('div', { className: 'person-list' }, people.map((person) => el('button', {
+      type: 'button', className: person.isArchived ? 'muted' : '', 'aria-label': `Upravit ${person.name}`, onclick: () => openPerson(app, data, person.id) },
+    personAvatar(person, people), el('span', { className: 'grow', textContent: person.isArchived ? `${person.name} (archiv)` : person.name }), icon('right', 16)))),
+    button('Přidat lidi', () => add(app), { kind: 'outline', iconName: 'plus' }),
     muted('Program a cviky jsou společné, historii, váhy a maxima má každý svoje.'));
 }

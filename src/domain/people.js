@@ -14,6 +14,16 @@ const LISTS = ['sessions', 'bodyStats', 'scoreEvents', 'readiness'];
 export const newPerson = (name, color = 1, id = newId()) => ({ id, name, color, isArchived: false });
 export const activePeople = (state) => state.people.filter((person) => !person.isArchived);
 export const personName = (state, personId) => state.people.find((person) => person.id === personId)?.name ?? '?';
+/** Iniciála, při shodě s někým jiným doplněná o první písmeno, kterým se jména liší. */
+export function personInitials(person, people) {
+  const lettersOf = ({ name }) => [...name.toLowerCase()];
+  const [letters, name] = [lettersOf(person), [...person.name]];
+  const first = name[0].toUpperCase();
+  const others = people.filter((other) => other.id !== person.id && !other.isArchived).map(lettersOf).filter((other) => other[0] === letters[0]);
+  if (!others.length) return first;
+  const index = letters.findIndex((letter, at) => at > 0 && letter !== ' ' && others.every((other) => other[at] !== letter));
+  return index < 0 ? first : first + name[index];
+}
 export const personColor = (person) => `var(--series-${person.color})`;
 
 /** Stav z pohledu jednoho člověka: jeho záznamy, maxima a normál, společný program a knihovna. */
@@ -50,6 +60,16 @@ export function addPerson(state, text) {
   const used = new Set(state.people.map((person) => person.color));
   const free = Array.from({ length: COLOR_COUNT }, (_, index) => index + 1).find((color) => !used.has(color));
   return { ...state, people: [...state.people, newPerson(checkName(state, text), free ?? (state.people.length % COLOR_COUNT) + 1)] };
+}
+
+/** Víc jmen oddělených čárkou najednou. Koho už appka zná, toho vynechá. */
+export function addPeople(state, text) {
+  const names = text.split(',').map((name) => name.trim()).filter(Boolean);
+  if (names.length < 2) return addPerson(state, names[0] ?? '');
+  const isKnown = (current, name) => current.people.some((person) => person.name.toLowerCase() === name.slice(0, MAX_NAME_LENGTH).toLowerCase());
+  const next = names.reduce((current, name) => (isKnown(current, name) ? current : addPerson(current, name)), state);
+  if (next === state) throw new Error('Všichni už tu jsou.');
+  return next;
 }
 
 const patchPerson = (state, personId, patch) => (

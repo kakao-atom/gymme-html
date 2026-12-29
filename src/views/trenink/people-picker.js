@@ -3,7 +3,7 @@ import { activePeople, deviceOf, personView } from '../../domain/people.js';
 import { sessionOn } from '../../domain/workout.js';
 import { card, muted } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
-import { personDot } from '../person-switch.js';
+import { personAvatar } from '../person-switch.js';
 
 /** Vybraní lidé bez těch, kdo mezitím z appky zmizeli. */
 export const keepActive = (state, chosen) => chosen.filter((id) => activePeople(state).some((person) => person.id === id));
@@ -30,7 +30,7 @@ export function createPeoplePicker(app) {
             chosen = togglePerson(current, person.id);
             app.render();
           } },
-          el('span', { className: 'order', textContent: order >= 0 ? order + 1 : '' }), personDot(person), el('span', { className: 'grow' }, person.name,
+          el('span', { className: 'order', textContent: order >= 0 ? order + 1 : '' }), personAvatar(person, people), el('span', { className: 'grow' }, person.name,
             hasTrained(app.state(), person.id, day) ? el('small', { className: 'accent', textContent: '✓ odcvičeno' }) : null));
         })), muted('Pořadí klepnutí je pořadí cvičení.'));
     },
