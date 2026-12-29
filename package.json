@@ -4,12 +4,15 @@
   "private": true,
   "description": "Gymme html – webová verze Gymme v jednom HTML",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node --test \"test/*.test.js\""
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "qrcode-generator": "2.0.4"
   }
 }

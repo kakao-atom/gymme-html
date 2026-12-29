@@ -4,11 +4,12 @@ import { FEATURES } from '../../core/features.js';
 import { exportJson, offlineCopy } from '../../core/export.js';
 import { createSetupLink, parseSetupText } from '../../core/setup-link.js';
 import { summarize } from '../../core/state.js';
-import { button, card, field, muted, row, spacer, textInput } from '../../ui/components.js';
+import { button, field, muted, row, spacer, textInput } from '../../ui/components.js';
 import { el } from '../../ui/dom.js';
 import { formatDateTime, formatTime } from '../../ui/format.js';
 import { saveFile } from '../../ui/save-file.js';
 import { ask, openSheet, toast } from '../../ui/sheet.js';
+import { section } from './section.js';
 
 const ROWS = [['sessions', 'Tréninky'], ['sets', 'Série'], ['bodyStats', 'Tělesné záznamy'], ...(FEATURES.readiness ? [['readiness', 'Připravenost']] : []), ['exercises', 'Cviky v knihovně']];
 
@@ -29,7 +30,7 @@ export function dataSection(app, data) {
   const save = (extension, type, text) => guarded(async () => {
     if (await saveFile(`gymme-${app.today()}.${extension}`, type, text())) markExported();
   });
-  return card({}, el('h2', { textContent: 'Data' }),
+  return section('data', 'Data', { summary: 'Export a import' },
     ROWS.map(([key, label]) => row(el('span', { textContent: label }), spacer(), el('strong', { textContent: summary[key] }))),
     summary.firstDay ? muted(`Tréninky od ${formatDay(summary.firstDay)} do ${formatDay(summary.lastDay)}`) : null,
     muted(data.storageText()), muted(state.meta.lastExportAt ? `Poslední export: ${formatDateTime(state.meta.lastExportAt)}` : 'Zatím bez exportu.'),
@@ -106,7 +107,7 @@ export function syncSection(app, data) {
   const status = engine.status();
   const isRunning = status.kind === 'running';
   if (status.kind === 'off') {
-    return card({}, el('h2', { textContent: 'Google tabulka' }), muted('Synchronizace je vypnutá. Data jsou jen v tomhle prohlížeči.'), button('Připojit tabulku', () => openConnect(data)));
+    return section('sync', 'Google tabulka', { summary: 'Nepřipojená' }, muted('Synchronizace je vypnutá. Data jsou jen v tomhle prohlížeči.'), button('Připojit tabulku', () => openConnect(data)));
   }
   const text = status.kind === 'synced' && status.syncedAt ? `Synchronizováno ${formatTime(status.syncedAt)}` : status.text;
   const secondary = { kind: 'outline', disabled: isRunning };
@@ -120,7 +121,7 @@ export function syncSection(app, data) {
   const disconnect = async () => {
     if (await ask('Odpojit tabulku? Adresa a token se z prohlížeče smažou, data v tabulce zůstanou.', 'Odpojit', { isDanger: true })) data.disconnect();
   };
-  return card({}, el('h2', { textContent: 'Google tabulka' }),
+  return section('sync', 'Google tabulka', { summary: status.kind === 'error' ? 'Chyba' : text, tone: status.kind === 'error' ? 'error' : status.isOldScript ? 'warning' : '' },
     el('p', { className: { error: 'error', synced: 'accent' }[status.kind] ?? '', role: 'status', textContent: text }),
     status.isOldScript ? el('p', { className: 'warning', textContent: 'Skript v tabulce je starší verze. Dokud ho nevyměníš, zapisuj jen z jednoho zařízení.' }) : null,
     button('Synchronizovat teď', syncNow, { disabled: isRunning }), shareConnection(app), el('div', { className: 'two' },

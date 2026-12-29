@@ -6,12 +6,24 @@ import { newId } from '../core/ids.js';
 export const FIRST_PERSON_ID = 'P1';
 export const DEFAULT_NAME = 'Já';
 export const COLOR_COUNT = 8;
+/** Volba „Všichni (společný tablet)“ místo jednoho člověka. */
+export const SHARED = 'shared';
 const MAX_NAME_LENGTH = 20;
 const LISTS = ['sessions', 'bodyStats', 'scoreEvents', 'readiness'];
 
 export const newPerson = (name, color = 1, id = newId()) => ({ id, name, color, isArchived: false });
 export const activePeople = (state) => state.people.filter((person) => !person.isArchived);
 export const personName = (state, personId) => state.people.find((person) => person.id === personId)?.name ?? '?';
+/** Iniciála, při shodě s někým jiným doplněná o první písmeno, kterým se jména liší. */
+export function personInitials(person, people) {
+  const lettersOf = ({ name }) => [...name.toLowerCase()];
+  const [letters, name] = [lettersOf(person), [...person.name]];
+  const first = name[0].toUpperCase();
+  const others = people.filter((other) => other.id !== person.id && !other.isArchived).map(lettersOf).filter((other) => other[0] === letters[0]);
+  if (!others.length) return first;
+  const index = letters.findIndex((letter, at) => at > 0 && letter !== ' ' && others.every((other) => other[at] !== letter));
+  return index < 0 ? first : first + name[index];
+}
 export const personColor = (person) => `var(--series-${person.color})`;
 
 /** Stav z pohledu jednoho člověka: jeho záznamy, maxima a normál, společný program a knihovna. */
@@ -50,6 +62,16 @@ export function addPerson(state, text) {
   return { ...state, people: [...state.people, newPerson(checkName(state, text), free ?? (state.people.length % COLOR_COUNT) + 1)] };
 }
 
+/** Víc jmen oddělených čárkou najednou. Koho už appka zná, toho vynechá. */
+export function addPeople(state, text) {
+  const names = text.split(',').map((name) => name.trim()).filter(Boolean);
+  if (names.length < 2) return addPerson(state, names[0] ?? '');
+  const isKnown = (current, name) => current.people.some((person) => person.name.toLowerCase() === name.slice(0, MAX_NAME_LENGTH).toLowerCase());
+  const next = names.reduce((current, name) => (isKnown(current, name) ? current : addPerson(current, name)), state);
+  if (next === state) throw new Error('Všichni už tu jsou.');
+  return next;
+}
+
 const patchPerson = (state, personId, patch) => (
   { ...state, people: state.people.map((person) => (person.id === personId ? { ...person, ...patch } : person)) });
 export const renamePerson = (state, personId, text) => patchPerson(state, personId, { name: checkName(state, text, personId) });
@@ -65,6 +87,19 @@ export function deviceOf(state) {
   const active = activePeople(state);
   if (isShared && active.length > 1) return { isShared, personId: null };
   return { isShared: false, personId: (active.find((person) => person.id === personId) ?? active[0]).id };
+}
+
+/** Určí, komu patří tohle zařízení: ID člověka, nebo SHARED. */
+export function setDevice(state, value) {
+  const { device } = state.settings;
+  const next = value === SHARED ? { ...device, isShared: true, personId: null } : { ...device, isShared: false, personId: value };
+  return { ...state, settings: { ...state.settings, device: next } };
+}
+
+/** Po připojení: musí se appka zeptat, komu zařízení patří? `personId` = člověk z odkazu, pokud v něm byl. */
+export function needsOwner(state, personId) {
+  const active = activePeople(state);
+  return personId ? active.every((person) => person.id !== personId) : active.length > 1;
 }
 
 /** Čí data ukazují Grafy, Historie a ostatní obrazovky. `chosen` = přepnutí platné do zavření appky. */

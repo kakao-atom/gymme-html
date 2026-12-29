@@ -4,11 +4,12 @@ import { dayOf } from './core/dates.js';
 import { openDb } from './core/idb.js';
 import { parseState } from './core/state.js';
 import { createAutosave, createStorage, MIRROR_KEY } from './core/storage.js';
+import { runPlace } from './core/run-place.js';
 import { openSetupLink, readSetupLink } from './core/setup-link.js';
 import { createStore } from './core/store.js';
 import { createSyncEngine } from './core/sync-engine.js';
 import { isNewer } from './core/sync.js';
-import { activePeople } from './domain/people.js';
+import { needsOwner, personName } from './domain/people.js';
 import { createSeedState } from './seed/seed-state.js';
 import { jumpOnEnter } from './ui/keyboard.js';
 import { keepSoundReady } from './ui/rest-alarm.js';
@@ -19,6 +20,7 @@ import { createCalendarView } from './views/kalendar/calendar-view.js';
 import { openDeviceOwner } from './views/nastaveni/people-section.js';
 import { openSettings, refreshSyncSection } from './views/nastaveni/settings-sheet.js';
 import { openOnboarding } from './views/onboarding/onboarding.js';
+import { openInstallGuide } from './views/install-guide.js';
 import { createTrainingView } from './views/trenink/training-view.js';
 import { createWorkout } from './views/trenink/workout.js';
 
@@ -40,7 +42,10 @@ const data = {
   ...actions, engine,
   async connect(connection) {
     const isDone = await actions.connect(engine, connection);
-    if (isDone && activePeople(store.get()).length > 1) openDeviceOwner(app);
+    if (!isDone) return isDone;
+    const { personId } = connection;
+    if (needsOwner(store.get(), personId)) openDeviceOwner(app);
+    else if (personId) toast(`Připojeno. Telefon patří: ${personName(store.get(), personId)}.`);
     return isDone;
   },
   importFile: (file) => actions.importFile(file, engine),
@@ -92,10 +97,27 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+const clearLink = () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
+let installGuide = null;
+/** iPhone: odkaz zůstává v adrese, aby se přidáním na plochu uložil do ikony. */
+function showInstallGuide(connection) {
+  installGuide?.close();
+  installGuide = openInstallGuide({ onContinue: async () => {
+    try {
+      await data.connect(connection);
+    } catch (error) {
+      toast(`Tabulka se nepřipojila. ${error.message}`, true);
+    }
+    const isConnected = store.get().settings.sync.enabled;
+    if (isConnected) clearLink();
+    return isConnected;
+  } });
+}
+
 /** Otevření soukromého odkazu: tabulka se připojí sama. */
 const connectFromLink = () => openSetupLink({
-  hash: window.location.hash, sync: store.get().settings.sync, connect: data.connect, notify: (text) => toast(text, true),
-  clear: () => window.history.replaceState(null, '', window.location.pathname + window.location.search) });
+  hash: window.location.hash, sync: store.get().settings.sync, place: runPlace(window),
+  connect: data.connect, notify: (text) => toast(text, true), clear: clearLink, guide: showInstallGuide });
 window.addEventListener('hashchange', connectFromLink);
 
 if (readSetupLink(window.location.hash)) app.updateSettings({ hasSeenOnboarding: true });
