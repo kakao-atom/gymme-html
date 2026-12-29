@@ -1,19 +1,46 @@
-// Po naskenování QR kódu na iPhonu: Gymme patří na plochu, tam má vlastní úložiště a připojí se samo.
-import { button } from '../ui/components.js';
+// Připojení z osobního odkazu nebo QR kódu. Dokud neskončí, je vidět průběh, aby prázdná appka nevypadala jako hotová.
+import { button, muted } from '../ui/components.js';
 import { el } from '../ui/dom.js';
 import { openSheet } from '../ui/sheet.js';
 
-const STEPS = ['Klepni na Sdílet.', 'Vyber Přidat na plochu.', 'Otevři Gymme z plochy.'];
+const STEPS = ['Klepni na Sdílet.', 'Vyber Přidat na plochu. Je-li tam volba Otevřít jako webovou appku, nech ji zapnutou.', 'Otevři Gymme z plochy.'];
 
-/** `onContinue` připojí appku tady v prohlížeči a vrátí true, když se to povedlo. */
-export function openInstallGuide({ onContinue }) {
-  let isBusy = false;
-  return openSheet({ title: 'Přidej si Gymme na plochu', render: (sheet) => ({
-    body: el('ol', { className: 'install-steps' }, STEPS.map((text) => el('li', { textContent: text }))),
-    footer: button('Pokračovat v Safari', async () => {
-      if (isBusy) return;
-      isBusy = true;
-      if (await onContinue()) sheet.close();
-      isBusy = false;
-    }, { kind: 'outline' }) }) });
+/**
+ * connect() připojí tabulku a vrátí text pro uživatele, null = uživatel připojení odmítl; při chybě vyhodí výjimku.
+ * hasSteps = iPhone v prohlížeči: panel zůstane otevřený s návodem na plochu, tam má Gymme vlastní úložiště.
+ * Slib vrátí true, když je hotovo, false, když uživatel panel zavřel dřív.
+ */
+export function openLinkPanel({ connect, hasSteps = false, onContinue = () => {} }) {
+  let status = { kind: 'running', text: 'Připojuji tabulku…' };
+  let sheet = null;
+  const promise = new Promise((resolve) => {
+    const run = async () => {
+      status = { kind: 'running', text: 'Připojuji tabulku…' };
+      sheet?.refresh();
+      try {
+        const text = await connect();
+        status = { kind: 'done', text };
+        resolve(true);
+        if (!hasSteps || text === null) sheet.close();
+        else sheet.refresh();
+      } catch (error) {
+        status = { kind: 'error', text: `Tabulka se nepřipojila. ${error.message}` };
+        sheet.refresh();
+      }
+    };
+    sheet = openSheet({
+      title: hasSteps ? 'Přidej si Gymme na plochu' : 'Připojení Gymme', onClose: () => resolve(false),
+      render: () => ({
+        body: [
+          el('p', { role: 'status', className: { error: 'error', done: 'accent' }[status.kind] ?? '', textContent: status.text }),
+          status.kind === 'running' ? muted('Trvá to pár vteřin, nezavírej to.') : null,
+          status.kind === 'error' ? button('Zkusit znovu', run) : null,
+          hasSteps ? el('ol', { className: 'install-steps' }, STEPS.map((text) => el('li', { textContent: text }))) : null],
+        footer: hasSteps && status.kind === 'done' ? button('Pokračovat v Safari', () => {
+          onContinue();
+          sheet.close();
+        }, { kind: 'outline' }) : null }) });
+    run();
+  });
+  return { promise, close: () => sheet.close() };
 }

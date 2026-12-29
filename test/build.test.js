@@ -25,6 +25,7 @@ test('HTML obsahuje vložené styly, skript i prázdný blok pro data', () => {
   assert.match(html, /<script type="module">[\s\S]*Google tabulka[\s\S]*<\/script>/);
   assert.match(html, /<script id="gymme-data" type="application\/json"><\/script>/);
   assert.doesNotMatch(html, /<!-- build:/);
+  assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/, 'starší iOS by ikonu z plochy otevřel v Safari');
 });
 
 test('HTML nenačítá žádné externí soubory, takže funguje offline', () => {
