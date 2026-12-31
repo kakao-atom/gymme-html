@@ -25,6 +25,7 @@ const frontAbs = (week, day, subgroup, exercise, sets, note = '') => ({
 /** Boky v úterý a pátek na místě dosavadního břicha, role a supersérie zůstanou. */
 const sideAbs = (week, day, name, subgroup, exercise, sets, note) => ({
   week, day, name: `Střed těla · Vlastní váha · ${name}`, to: ['Střed těla', subgroup, [exercise]], sets, over: { note } });
+const LEANING_CALF = 'multipres · tělo rovně v náklonu dopředu, dole protáhnout';
 const EACH_SIDE = 'počet platí na každou stranu';
 
 export const PLAN_UPDATES = [
@@ -77,10 +78,16 @@ export const PLAN_UPDATES = [
       { week: 2, day: 2, name: 'Zakopávání · Stroj', remove: true },
       { week: 3, day: 2, name: 'Předkopávání · Stroj', to: ['Dřepy', 'Multipres', ['Čelní']], over: { note: 'lokty vysoko, důraz na přední stehna' } },
       { week: 4, day: 2, name: 'Zakopávání · Stroj', to: ['Hip thrust', 'Multipres'], over: { note: 'nahoře stisknout hýždě' } },
-      ...[1, 2, 3, 4].flatMap((week) => [
-        { week, day: 2, name: 'Lýtka · Stroj · Ve stoje', over: { note: `na multipresu${week === 1 ? ' · na konci 20 s na špičkách' : ''}` } },
-        { week, day: 5, name: 'Leg press · Stroj', to: ['Dřepy', 'Multipres'], over: { note: 'nohy víc vpředu, plynule' } },
-        { week, day: 5, name: 'Lýtka · Stroj · V sedě', to: ['Lýtka', 'Stroj', ['Ve stoje']], over: { note: 'na multipresu, hned po dřepu' } }]),
+      // leg press unese jen málo závaží: lehčí týdny pomalu, silový týden dřep v multipresu
+      ...[1, 2, 4].map((week) => ({ week, day: 5, name: 'Leg press · Stroj', over: { note: 'málo závaží, proto 3 s dolů a dole zastavit' } })),
+      { week: 3, day: 5, name: 'Leg press · Stroj', to: ['Dřepy', 'Multipres'], over: { note: 'nohy víc vpředu, plynule' } },
+      // lýtka: základ je multipres v náklonu, k tomu oslí výpony a jednoručky
+      ...[1, 3, 4].map((week) => ({
+        week, day: 2, name: 'Lýtka · Stroj · Ve stoje', over: { note: `${LEANING_CALF}${week === 1 ? ' · na konci 20 s na špičkách' : ''}` } })),
+      { week: 2, day: 2, name: 'Lýtka · Stroj · Ve stoje', to: ['Lýtka', 'Vlastní váha', ['Oslí výpony']], over: { note: 'předklon s oporou rukou, plný rozsah' } },
+      ...[1, 3].map((week) => ({ week, day: 5, name: 'Lýtka · Stroj · V sedě', to: ['Lýtka', 'Stroj', ['Ve stoje']], over: { note: LEANING_CALF } })),
+      { week: 2, day: 5, name: 'Lýtka · Stroj · V sedě', to: ['Lýtka', 'Jednoruč', ['Ve stoje']], over: { note: 'špičky na kotouči, nahoře zastavit' } },
+      { week: 4, day: 5, name: 'Lýtka · Stroj · V sedě', to: ['Lýtka', 'Vlastní váha', ['Oslí výpony']], over: { note: 'předklon s oporou rukou, plný rozsah' } },
       // pátek – záda
       { week: 1, day: 5, name: 'Přítahy · Jednoruč · S oporou hrudníku', to: ['Přítahy', 'Vlastní váha', ['Na kruzích']],
         over: { note: 'tělo rovné, čím níž kruhy, tím těžší' } },
