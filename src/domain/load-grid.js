@@ -17,13 +17,21 @@ const barbell = (bar) => (weight) => {
 const stack = (weight) => stepped(weight + TOLERANCE >= STACK_LIMIT_KG ? 5 : 2.5)(weight);
 
 const DEFAULT_GRID = stepped(2.5);
+/** Tyhle dvě jednoručky v posilovně neváží stejně (rozdíl asi 3 kg), jako dvojice se nedají použít. Jednou rukou ano. */
+const UNEVEN_PAIRS_KG = [25];
+const ONE_HANDED = /Jednou rukou/;
+const isUnevenPair = (weight) => UNEVEN_PAIRS_KG.some((uneven) => Math.abs(uneven - weight) < TOLERANCE);
+const pair = (weight) => {
+  const rounded = DEFAULT_GRID(weight);
+  return isUnevenPair(rounded) ? DEFAULT_GRID(rounded - 2.5) : rounded;
+};
 // Cviky, u kterých název neříká, na čem se cvičí: skullcrusher na EZ ose.
-const NAMED_GRIDS = [[/Skullcrusher/, barbell(8)]];
+const NAMED_GRIDS = [[/Skullcrusher/, barbell(8)], [ONE_HANDED, DEFAULT_GRID]];
 // Rozhoduje první shoda s podskupinou cviku.
 const GRIDS = [
   [/\bEZ\b/, barbell(8)],
   [/kladk|lano|stroj|skotovka/i, stack],
-  [/jednoruč/i, stepped(2.5)],
+  [/jednoruč/i, pair],
   [/obouruč|multipres/i, barbell(20)],
 ];
 /** Název je „Kategorie · Podskupina · Modifikátory“, starší názvy podskupinu nemají. */
@@ -36,6 +44,10 @@ function gridOf(exerciseName) {
 
 /** Nejbližší možná váha dolů, nejméně prázdná osa nebo nejlehčí závaží. */
 export const roundLoad = (weight, exerciseName) => gridOf(exerciseName)(weight);
+
+/** Dříve zacvičená nebo zadaná váha k návrhu: jiná než nepoužitelná dvojice zůstane, jak je. */
+export const usableLoad = (weight, exerciseName) => (
+  weight != null && isUnevenPair(weight) ? roundLoad(weight, exerciseName) : weight);
 
 const SEARCH_STEP_KG = 0.5;
 /** Nejbližší vyšší váha, kterou jde naložit. */
