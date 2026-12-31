@@ -4,7 +4,7 @@ import { newId } from '../core/ids.js';
 import { comboOf } from './catalog.js';
 import { formatWeight, parseNumber } from './format.js';
 import { lastPerformance, performanceSummary, readinessAdvice, suggestedWeight } from './load-advisor.js';
-import { nextLoad } from './load-grid.js';
+import { nextLoad, usableLoad } from './load-grid.js';
 import { isBodyweight, leadingNumber, resolvedSetPlan, restAfter, sideLabel, workingRepsTargets } from './plan.js';
 import { holdLabel, REST_SECONDS } from './rest.js';
 import { planAdvice, targetWeights } from './weight-planner.js';
@@ -30,16 +30,19 @@ const newCard = (over) => ({
 /** Minulý výkon a doporučení váhy pro cvik; planned = null u volně přidaného cviku. */
 export function exerciseHint({ name, planned, phase, context }) {
   const last = lastPerformance(name, context.date, context.sessions);
-  const advice = planned
+  const usable = (weight) => usableLoad(weight, name);
+  const suggested = planned
     ? planAdvice(planned, phase, context)
     : readinessAdvice(last, { readiness: context.readiness, repsTargets: [], next: last ? nextLoad(last.weight, name) : null });
-  const tip = planned ? weightTip(name, phase, context) : null;
+  // „Minule 25 kg“ je fakt, ostatní texty jsou návrh
+  const advice = suggested.weight === undefined || suggested.kind === 'lastOnly' ? suggested : { ...suggested, weight: usable(suggested.weight) };
+  const tip = planned ? usable(weightTip(name, phase, context)) : null;
   const [, month, day] = (last?.date ?? '').split('-').map(Number);
   return {
     lastText: last ? `Minule (${day}. ${month}.): ${performanceSummary(last)}` : null,
     tipText: tip === null ? null : `Doporučení: ${formatWeight(tip)} kg`,
-    advice, placeholderWeight: suggestedWeight(advice, last), lastSets: last?.sets ?? [],
-    repsTargets: planned ? workingRepsTargets(planned) : [], targetWeights: planned ? targetWeights(planned, phase, context) : [],
+    advice, placeholderWeight: usable(suggestedWeight(advice, last)), lastSets: last?.sets ?? [],
+    repsTargets: planned ? workingRepsTargets(planned) : [], targetWeights: planned ? targetWeights(planned, phase, context).map(usable) : [],
   };
 }
 
@@ -161,7 +164,7 @@ export function rowPlaceholders(card, row) {
   const { hint } = card;
   const last = index === -1 ? null : hint?.lastSets[index] ?? hint?.lastSets.at(-1);
   const weight = index === -1 ? null : hint?.targetWeights[index] ?? last?.weight ?? hint?.placeholderWeight;
-  const known = weight ?? row.targetWeight;
+  const known = usableLoad(weight ?? row.targetWeight, card.name);
   const reps = String((index === -1 ? null : hint?.repsTargets[index] ?? last?.reps) ?? row.targetReps ?? 0);
   return {
     weight: known == null ? (row.isWeightOptional ? '–' : '0') : formatWeight(known),

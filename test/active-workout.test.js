@@ -85,3 +85,14 @@ test('pořadí karet a chybějící cviky z plánu', () => {
   assert.deepEqual(moveCard([a, b, c], 0, 5), [a, b, c]);
   assert.deepEqual(missingPlanned([a], [{ name: 'A' }, { name: 'B' }]), [{ name: 'B' }]);
 });
+
+test('po sérii s nepoužitelnou dvojicí 25 kg appka navrhne jinou váhu, minulý výkon ukáže beze změny', () => {
+  const name = 'Tlaky · Jednoruč · Na ramena, V sedě';
+  const sessions = [history('2026-12-21', name, [['T', 25, 8], ['T', 25, 6]])];
+  const planned = plan([newSet('T', { reps: '8' }), newSet('T', { reps: '8' })], { name, muscleGroup: 'Ramena' });
+  const hint = exerciseHint({ name, planned, phase: null, context: { ...context, sessions } });
+  assert.match(hint.lastText, /25 × 8/);
+  assert.deepEqual([hint.placeholderWeight, hint.targetWeights, hint.advice.weight], [22.5, [22.5, 22.5], 22.5]);
+  const picked = cardFromPick({ name, muscleGroup: 'Ramena', combo: null }, exerciseHint({ name, planned: null, phase: null, context: { ...context, sessions } }));
+  assert.equal(rowPlaceholders(picked, picked.sets[0]).weight, '22,5');
+});

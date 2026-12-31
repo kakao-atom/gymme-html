@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextLoad, roundLoad } from '../src/domain/load-grid.js';
+import { nextLoad, roundLoad, usableLoad } from '../src/domain/load-grid.js';
 
 const BENCH = 'Tlaky · Obouruč · Rovná lavice';
 const climb = (name, from, count) => Array.from({ length: count }).reduce((list) => [...list, nextLoad(list.at(-1), name)], [from]);
@@ -17,8 +17,18 @@ test('EZ činka má osu 8 kg', () => {
   assert.equal(roundLoad(30, 'Biceps · EZ'), 28);
 });
 
+test('dvojice jednoruček 25 kg se přeskočí, jednou rukou zůstane', () => {
+  const [both, single] = ['Tlaky · Jednoruč · Na ramena, V sedě', 'Tlaky · Jednoruč · Na ramena, Ve stoje, Jednou rukou'];
+  assert.deepEqual(climb(both, 20, 3), [20, 22.5, 27.5, 30]);
+  assert.deepEqual([25, 26.25, 27.5].map((weight) => roundLoad(weight, both)), [22.5, 22.5, 27.5]);
+  assert.deepEqual(climb(single, 22.5, 2), [22.5, 25, 27.5]);
+  assert.deepEqual([25, 28, null].map((weight) => usableLoad(weight, both)), [22.5, 28, null]);
+  assert.equal(usableLoad(25, single), 25);
+  assert.deepEqual([usableLoad(25, 'Tlaky · Obouruč'), usableLoad(25, 'Triceps · Kladky')], [25, 25]);
+});
+
 test('jednoručky jdou po 2,5 kg', () => {
-  assert.deepEqual(climb('Tlaky · Jednoruč · Na ramena, V sedě', 20, 2), [20, 22.5, 25]);
+  assert.deepEqual(climb('Tlaky · Jednoruč · Na ramena, V sedě', 15, 3), [15, 17.5, 20, 22.5]);
   assert.equal(roundLoad(13.8, 'Upažování · Jednoruč'), 12.5);
 });
 
