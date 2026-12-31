@@ -2,6 +2,8 @@
 
 Webová verze Gymme v jednom HTML souboru. Nativní iOS verze je archiv v repu [kakao-atom/Gymme](https://github.com/kakao-atom/Gymme), tag `ios-final-2026-12`. Závazný plán převodu je tam v `prompt_data/gymme-html-plan.md`.
 
+Než začneš měnit kód ve složce, přečti si její `AGENTS.md`: `src/seed/` (plán, cviky, vybavení posilovny), `src/domain/` (váhy a výpočty), `src/core/` (synchronizace). Nové poznatky doplňuj tam.
+
 ## Pravidla
 
 - **Jazyk:** UI česky, kód (názvy proměnných, funkcí a souborů) anglicky.
