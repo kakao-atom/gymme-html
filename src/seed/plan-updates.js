@@ -96,4 +96,12 @@ export const PLAN_UPDATES = [
         over: { defaultRestSeconds: 60, note: 'lehčí verze: pokrčená jedna noha nebo obě' } })),
     ],
   },
+  {
+    id: '2026-12-31-koleno', title: 'cvik na koleno',
+    steps: [[1, [[3, 'T', { reps: '10' }]]], [2, [[2, 'L', { reps: '8' }]]], [3, [[3, 'T', { reps: '10' }]]], [4, [[3, 'T', { reps: '12' }]]]]
+      .map(([week, sets]) => ({
+        week, day: 2, name: 'Mrtvé tahy · Obouruč · Rumunské', add: ['Dřepy', 'Vlastní váha', ['Z kotouče s dotykem paty']], sets,
+        over: { role: 'tertiary', defaultRestSeconds: 45, perSide: true,
+          note: 'jedna noha na kotouči, půldřep · patou druhé se jen dotknout země před kotoučem · koleno nad špičkou, pomalu dolů' } })),
+  },
 ];
