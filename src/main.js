@@ -10,6 +10,7 @@ import { createStore } from './core/store.js';
 import { createSyncEngine } from './core/sync-engine.js';
 import { isNewer } from './core/sync.js';
 import { needsOwner, personName } from './domain/people.js';
+import { applyPlanUpdates, canUpdatePlan } from './domain/plan-updates.js';
 import { createSeedState } from './seed/seed-state.js';
 import { jumpOnEnter } from './ui/keyboard.js';
 import { keepSoundReady } from './ui/rest-alarm.js';
@@ -74,6 +75,23 @@ function adoptOtherTab({ key, newValue }) {
   }
 }
 
+/** Změny plánu z nové verze appky. Až po synchronizaci, aby se na sdílený plán použily jen jednou. */
+async function updatePlan(isSynced) {
+  const canUpdate = () => isSynced && !workout.get() && canUpdatePlan(store.get());
+  if (!canUpdate()) return;
+  try {
+    await actions.backup();
+    if (!canUpdate()) return; // během zálohy začal trénink nebo změnu udělal souběžný pokus
+    const { state, titles } = applyPlanUpdates(store.get());
+    store.update(() => state);
+    toast(`Plán je upravený: ${titles.join(', ')}.`);
+    await engine.run({ isForced: true });
+  } catch (error) {
+    console.error('Změna plánu se nepovedla', error);
+    toast('Změnu plánu se nepodařilo provést, plán zůstal beze změny.', true);
+  }
+}
+
 app.render();
 jumpOnEnter(root);
 keepSoundReady(() => Boolean(workout.get()));
@@ -81,7 +99,7 @@ engine.subscribe(() => refreshSyncSection(app, data));
 if (loaded.problems.length) toast(`Část uložených dat nešla načíst (${loaded.problems.join(', ')}).`, true);
 
 window.addEventListener('storage', adoptOtherTab);
-window.addEventListener('online', () => engine.resume());
+window.addEventListener('online', () => engine.resume().then(updatePlan));
 window.addEventListener('pagehide', () => autosave.flush());
 let shownDay = app.today();
 document.addEventListener('visibilitychange', () => {
@@ -90,7 +108,7 @@ document.addEventListener('visibilitychange', () => {
     engine.flushOnHide();
     return;
   }
-  engine.resume();
+  engine.resume().then(updatePlan);
   if (shownDay !== app.today()) {
     shownDay = app.today();
     app.render();
@@ -122,5 +140,8 @@ window.addEventListener('hashchange', connectFromLink);
 
 if (readSetupLink(window.location.hash)) app.updateSettings({ hasSeenOnboarding: true });
 else if (!store.get().settings.hasSeenOnboarding) startOnboarding();
-engine.start().then(connectFromLink);
+engine.start().then(async (isSynced) => {
+  await updatePlan(isSynced);
+  await connectFromLink();
+});
 navigator.storage?.persist?.().then((isGranted) => { isPersistent = isGranted; }).catch((error) => console.warn('Trvalé úložiště se nepovolilo', error));
