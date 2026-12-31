@@ -24,7 +24,10 @@ function applyStep(state, step) {
   const withSets = (exercise) => (step.sets ? applySetPlan(exercise, buildSets(step.sets)) : exercise);
   if (!step.to && !step.add) return changePlan(state, where, (exercise) => withSets({ ...exercise, ...over }));
   const target = planNew(state, specOfStep(step.to ?? step.add));
-  if (step.add) return changePlan(target.state, where, (exercise) => [exercise, target.create(buildSets(step.sets), over)]);
+  if (step.add) {
+    const added = target.create(buildSets(step.sets), over);
+    return changePlan(target.state, where, (exercise) => (step.before ? [added, exercise] : [exercise, added]));
+  }
   return changePlan(target.state, where, (exercise) => withSets({ ...target.replace(exercise), ...over }));
 }
 

@@ -3,7 +3,7 @@
 //
 // Krok: { week, day (pondělí = 1), name: přesný název v plánu, a jedno z:
 //   to:  [kategorie, podskupina, [modifikátory], partie nové kategorie]  výměna; bez `sets` zůstanou série
-//   add: [...]  přidání za cvik `name`, `sets` jsou povinné
+//   add: [...]  přidání za cvik `name` (s before: true před něj), `sets` jsou povinné
 //   remove: true  odebrání (ne z supersérie); bez to/add/remove se jen upraví série a `over`
 //   sets: [[počet, typ R/T/L/D, { reps, holdSeconds, techniques, … }]], over: { note, perSide, role, … } }
 const hold = (seconds, position) => ({ kind: 'hold', seconds, position });
@@ -103,5 +103,17 @@ export const PLAN_UPDATES = [
         week, day: 2, name: 'Mrtvé tahy · Obouruč · Rumunské', add: ['Dřepy', 'Vlastní váha', ['Z kotouče s dotykem paty']], sets,
         over: { role: 'tertiary', defaultRestSeconds: 45, perSide: true,
           note: 'jedna noha na kotouči, půldřep · patou druhé se jen dotknout země před kotoučem · koleno nad špičkou, pomalu dolů' } })),
+  },
+  {
+    id: '2026-12-31-spodni-zada', title: 'rozhýbání spodních zad',
+    steps: [1, 2, 3, 4].flatMap((week) => [
+      [2, 'Kočka a kráva', [[1, 'R', { reps: '10' }]], 'pomalu, s dechem · jen rozhýbat, nic netlačit'],
+      [2, 'Bird dog', [[2, 'R', { reps: '6', techniques: [hold(5, 'výdrž')] }]], `opačná ruka a noha, bedra se nehýbou · ${EACH_SIDE}`],
+      [5, 'Protažení kyčlí v kleku', [[2, 'R', { holdSeconds: 30 }]], 'podsadit pánev, stisknout hýždě · každou sérii druhá strana'],
+      [5, 'Most', [[2, 'R', { reps: '10', techniques: [hold(2, 'výdrž nahoře')] }]], 'zvedat hýžděmi, neprohýbat bedra'],
+    ].map(([day, exercise, sets, note]) => ({
+      week, day, before: true, add: ['Spodní záda', 'Vlastní váha', [exercise], 'Záda'], sets,
+      name: day === 2 ? 'Dřepy · Vlastní váha · U zdi' : `Střed těla · ${week % 2 ? 'Kladky · Pallof press' : 'Vlastní váha · Boční plank'}`,
+      over: { role: 'activation', defaultRestSeconds: 15, note } }))),
   },
 ];

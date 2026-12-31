@@ -44,6 +44,14 @@ test('krok pro cvik, který už v plánu není, se vynechá', () => {
   assert.deepEqual(pendingUpdates(result.state, updates), []);
 });
 
+test('cvik jde přidat i před jiný a pořadí kroků zůstane', () => {
+  const state = seed();
+  const [first] = namesOf(state, 1, 5);
+  const step = (exercise) => ({ week: 1, day: 5, name: first, before: true, add: ['Zkouška', 'Vlastní váha', [exercise], 'Záda'], sets: [[1, 'R', { reps: '5' }]] });
+  const { state: next } = applyPlanUpdates(state, [{ id: 'z', title: 'z', steps: [step('A'), step('B')] }]);
+  assert.deepEqual(namesOf(next, 1, 5).slice(0, 3), ['Zkouška · Vlastní váha · A', 'Zkouška · Vlastní váha · B', first]);
+});
+
 test('odebrání cviku a úprava bez výměny', () => {
   const state = seed();
   const [first, second] = namesOf(state, 1, 5).slice(1, 3);
