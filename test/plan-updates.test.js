@@ -4,6 +4,7 @@ import { mergeStates } from '../src/core/merge.js';
 import { normalizeState } from '../src/core/state.js';
 import { checkPlan } from '../src/domain/plan-change.js';
 import { applyPlanUpdates, canUpdatePlan, pendingUpdates } from '../src/domain/plan-updates.js';
+import { PLAN_UPDATES } from '../src/seed/plan-updates.js';
 import { createSeedState } from '../src/seed/seed-state.js';
 import { parseSaved } from '../tools/plan.mjs';
 
@@ -18,7 +19,7 @@ test('dodané změny sednou na výchozí plán, použijí se jednou a historie z
   const state = seed();
   const { state: next, skipped, titles } = applyPlanUpdates(state);
   assert.deepEqual(skipped, []);
-  assert.equal(titles.length, 1);
+  assert.equal(titles.length, PLAN_UPDATES.length);
   assert.deepEqual(checkPlan(next), []);
   assert.deepEqual(next.sessions, state.sessions);
   assert.ok(namesOf(next, 3, 4).includes('Tlaky · Obouruč · Na ramena, Ve výpadu, Z jištění'));
