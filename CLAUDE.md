@@ -32,9 +32,23 @@ Webová verze Gymme v jednom HTML souboru. Nativní iOS verze je archiv v repu [
 
 ## Změny cviků a sérií z chatu
 
-Aktuální plán žije v Google tabulce (list „Stav“), ne v kódu. `src/seed/` je jen výchozí plán pro prázdnou appku, jeho úprava se u nikoho neprojeví. Změna plánu proto nepotřebuje commit ani nasazení.
+Aktuální plán žije v Google tabulce (list „Stav“), ne v kódu. `src/seed/` je jen výchozí plán pro prázdnou appku, jeho úprava se u nikoho neprojeví. Jsou dvě cesty:
 
-### Postup
+- **Přes GitHub** (bez počítače a tokenu, vhodné z telefonu a z cloudu): změna v `src/seed/plan-updates.js`, appka vlastníka si ji po otevření nové verze provede sama a pošle do tabulky.
+- **Z počítače** (hned, bez nasazení): `tools/plan.mjs apply` s `.env.local`.
+
+### Postup přes GitHub
+
+1. Ulož list „Stav“ (rozsah `Stav!A1:B200`) konektorem Google Sheets do souboru mimo repo. Jen čti, do tabulky konektorem nikdy nezapisuj.
+2. `node tools/plan.mjs show 3 4 --from stav.json` vypíše aktuální plán, 3. týden, čtvrtek. Neprocházej kvůli tomu kód.
+3. Na konec `PLAN_UPDATES` v `src/seed/plan-updates.js` přidej nový záznam s novým `id`. Formát kroků je v hlavičce souboru: `to` výměna, `add` přidání za cvik, `remove` odebrání, jinak úprava sérií a poznámek. Použité záznamy neměň.
+4. `node tools/plan.mjs preview --from stav.json` ukáže rozdíl. Řádek PŘESKOČENO znamená, že cvik v plánu není a název nesedí.
+5. `npm test`, větev, PR, po souhlasu a zelených testech merge do `main`. Pages se nasadí samy.
+6. Uživateli řekni: uložit rozdělaný trénink, appku úplně zavřít a znovu otevřít. Objeví se „Plán je upravený“. Pak znovu načti „Stav“ a ověř, že ve `flags` je `planUpdate:<id>`.
+
+Změnu provede jen zařízení prvního člověka (`P1`) s připojenou tabulkou, po synchronizaci a mimo rozdělaný trénink. Cvik s vlastní vahou musí mít v názvu „Vlastní váha“, jinak appka u sérií na opakování chce váhu.
+
+### Postup z počítače
 
 1. Vypiš, co v plánu je: `tools/plan.mjs show 2 1` = 2. týden, pondělí. Čti vždy čerstvý stav, plán jde měnit i v telefonu.
 2. Když ze zadání neplyne, kterých týdnů se změna týká, zeptej se. Stejný cvik bývá ve více týdnech s jiným počtem sérií podle fáze.

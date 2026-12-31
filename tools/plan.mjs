@@ -1,47 +1,28 @@
 // Prohlížení a změny plánu v Google tabulce z počítače. Postup je v CLAUDE.md, část „Změny cviků a sérií z chatu“.
 //   node --env-file=.env.local tools/plan.mjs show [týden] [den 1–7]
 //   node --env-file=.env.local tools/plan.mjs apply zmena.local.mjs [--live]
-import { writeFile } from 'node:fs/promises';
+// Bez počítače a tajných údajů, nad uloženým listem „Stav“ (JSON z konektoru Google Sheets) nebo exportem z appky:
+//   node tools/plan.mjs show [týden] [den 1–7] --from stav.local.json
+//   node tools/plan.mjs preview --from stav.local.json   (co udělají čekající změny ze src/seed/plan-updates.js)
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { newId } from '../src/core/ids.js';
 import { normalizeState } from '../src/core/state.js';
 import { callBackend } from '../src/core/sync.js';
-import { validateState } from '../src/core/validate.js';
 import * as catalogTools from '../src/domain/catalog.js';
 import * as planTools from '../src/domain/plan.js';
+import { changePlan, checkPlan, planNew } from '../src/domain/plan-change.js';
+import { applyPlanUpdates, pendingUpdates } from '../src/domain/plan-updates.js';
 import * as programTools from '../src/domain/program-edit.js';
 import { EFFORT_LABELS, lastEffort, MAX_EFFORT, ratingOf } from '../src/domain/ratings.js';
-import { PHASES, ROLES } from '../src/domain/training.js';
 
-const { WEEKDAYS, applySetPlan, newExercise, newSet, summary } = planTools;
+const { WEEKDAYS, applySetPlan, newSet, summary } = planTools;
+export { changePlan, checkPlan, planNew };
+
 const EDITABLE = new Set(['program', 'catalog', 'exercises', 'aliases', 'weightTargets', 'meta']);
-const SET_TYPES = new Set(['R', 'T', 'L', 'D']);
 const isWorking = (set) => set.type === 'T' || set.type === 'L';
-
-/** Všechny cviky plánu i s místem. Týdny a dny se počítají od 1, pondělí = 1. */
-const placed = (program) => program.weeks.flatMap((week, index) => week.days.flatMap((day) => (
-  day.exercises.map((exercise) => ({ exercise, day, week: index + 1, weekday: day.weekday + 1 })))));
-
-/**
- * Změní cviky podle místa: where = { name, week, weekday, phase }, co chybí, na tom nezáleží.
- * change(cvik) vrátí upravený cvik, pole cviků (přidání), nebo [] (odebrání).
- */
-export function changePlan(state, where, change) {
-  let count = 0;
-  const fits = (value, wanted) => wanted === undefined || value === wanted;
-  const weeks = state.program.weeks.map((week, index) => ({ ...week, days: week.days.map((day) => {
-    if (!fits(index + 1, where.week) || !fits(day.weekday + 1, where.weekday) || !fits(day.phase, where.phase)) return day;
-    return { ...day, exercises: day.exercises.flatMap((exercise) => {
-      if (!fits(exercise.name, where.name)) return [exercise];
-      count += 1;
-      return change(exercise);
-    }) };
-  }) }));
-  if (!count) throw new Error(`V plánu není nic, co by odpovídalo: ${JSON.stringify(where)}`);
-  return { ...state, program: { ...state.program, weeks } };
-}
 
 /** Počet pracovních sérií (T a L). Rozehřátí, drop série a poslední pracovní série zůstanou. */
 export function setWorkingSets(exercise, count) {
@@ -58,50 +39,6 @@ export function setWorkingSets(exercise, count) {
     if (set === last) return [...added, set];
     return isWorking(set) && !kept.has(set) ? [] : [set];
   }));
-}
-
-/** Cvik podle částí názvu, v katalogu i knihovně se případně založí. replace() ponechá série, create() dá výchozí. */
-export function planNew(state, spec) {
-  const { catalog, combo } = catalogTools.resolveSpec(state.catalog, spec);
-  const result = catalogTools.libraryExercise({ ...state, catalog }, combo);
-  const fields = { name: result.exercise.name, muscleGroup: result.exercise.muscleGroup, combo };
-  return {
-    state: result.state, name: fields.name,
-    replace: (exercise) => ({ ...exercise, ...fields }),
-    create: (setPlan, over = {}) => (
-      setPlan ? applySetPlan(newExercise({ ...fields, ...over }), setPlan) : { ...programTools.plannedFromPick(fields), ...over }),
-  };
-}
-
-const hasRepeatedId = (day) => {
-  const ids = day.exercises.flatMap((exercise) => [exercise.id, ...(exercise.setPlan ?? []).map((set) => set.id)]);
-  return new Set(ids).size !== ids.length;
-};
-
-/** Chyby plánu, které validateState nehlídá. */
-export function checkPlan(state) {
-  const items = placed(state.program);
-  const library = new Set(state.exercises.map((exercise) => exercise.name));
-  const planned = new Set(items.map(({ exercise }) => exercise.name));
-  // cvik ze svého zařazení v katalogu dostane název; bez zařazení musí být v knihovně
-  const isKnown = ({ name, combo }) => (combo ? catalogTools.comboName(state.catalog, combo) === name : library.has(name));
-  const problems = items.flatMap(({ exercise, week, weekday }) => {
-    const where = `týden ${week}, den ${weekday}, ${exercise.name}`;
-    return [
-      ...(isKnown(exercise) ? [] : [`${where}: název neodpovídá katalogu ani knihovně`]),
-      ...(exercise.role === null || ROLES[exercise.role] ? [] : [`${where}: neznámá role ${exercise.role}`]),
-      ...(exercise.setPlan ?? []).flatMap((set) => [
-        ...(SET_TYPES.has(set.type) ? [] : [`${where}: neznámý typ série ${set.type}`]),
-        ...(set.reps === null || typeof set.reps === 'string' ? [] : [`${where}: opakování musí být text, třeba "8-10"`]),
-        ...(set.restSeconds === null || set.restSeconds >= 0 ? [] : [`${where}: neplatná pauza`])])];
-  });
-  const days = state.program.weeks.flatMap((week) => week.days);
-  return [
-    ...validateState(state), ...problems,
-    ...days.filter(hasRepeatedId).map((day) => `plán: ${day.name} má dvakrát stejné ID cviku nebo série`),
-    ...days.filter((day) => day.phase !== null && !PHASES[day.phase]).map((day) => `plán: neznámá fáze ${day.phase}`),
-    ...Object.values(state.weightTargets ?? {}).flatMap((targets) => Object.keys(targets))
-      .filter((name) => !planned.has(name) && !library.has(name)).map((name) => `cílová váha: ${name} není v plánu ani v knihovně`)];
 }
 
 /** Oblíbenost a poslední náročnost cviku od každého, kdo ho hodnotil. */
@@ -173,7 +110,38 @@ function printDifference(before, after) {
   after.exercises.filter((exercise) => !names.has(exercise.name)).forEach((exercise) => console.log(`\nNový cvik v knihovně: ${exercise.name}`));
 }
 
+/** Stav z exportu appky, nebo z uloženého listu „Stav“: { values: [['part', 'json'], ['0', '~…'], …] }. */
+export function parseSaved(text) {
+  const saved = JSON.parse(text);
+  if (!saved.values) return normalizeState(saved);
+  const parts = saved.values.slice(1).filter(([, json]) => json).sort((a, b) => a[0] - b[0]);
+  return normalizeState(JSON.parse(parts.map(([, json]) => String(json).slice(1)).join('')));
+}
+
+async function offline(command, args, state) {
+  if (command === 'show') {
+    const [week, weekday] = args.map(Number);
+    console.log(describePlan(state, { week, weekday }));
+    return;
+  }
+  if (command !== 'preview') throw new Error('S --from jde jen show a preview.');
+  const pending = pendingUpdates(state);
+  if (!pending.length) {
+    console.log('Žádná změna plánu nečeká.');
+    return;
+  }
+  const { state: next, skipped } = applyPlanUpdates(state);
+  printDifference(state, next);
+  skipped.forEach((step) => console.log(`\nPŘESKOČENO, v plánu není: týden ${step.week}, den ${step.day}, ${step.name}`));
+}
+
 async function main([command, ...args]) {
+  const from = args.indexOf('--from');
+  if (from !== -1) {
+    const [, file] = args.splice(from, 2);
+    await offline(command, args, parseSaved(await readFile(resolve(file), 'utf8')));
+    return;
+  }
   const { GYMME_SYNC_URL: url, GYMME_SYNC_TOKEN: token } = process.env;
   if (!url || !token) throw new Error('V .env.local chybí GYMME_SYNC_URL nebo GYMME_SYNC_TOKEN');
   const call = (request) => callBackend({ url, token }, request);
