@@ -41,7 +41,7 @@ Aktuální plán žije v Google tabulce (list „Stav“), ne v kódu. `src/seed
 
 1. Ulož list „Stav“ (rozsah `Stav!A1:B200`) konektorem Google Sheets do souboru mimo repo. Jen čti, do tabulky konektorem nikdy nezapisuj.
 2. `node tools/plan.mjs show 3 4 --from stav.json` vypíše aktuální plán, 3. týden, čtvrtek. Neprocházej kvůli tomu kód.
-3. Na konec `PLAN_UPDATES` v `src/seed/plan-updates.js` přidej nový záznam s novým `id`. Formát kroků je v hlavičce souboru: `to` výměna, `add` přidání za cvik, `remove` odebrání, jinak úprava sérií a poznámek. Použité záznamy neměň.
+3. Na konec `PLAN_UPDATES` v `src/seed/plan-updates.js` přidej nový záznam s novým `id`. Formát kroků je v hlavičce souboru: `to` výměna, `add` přidání za cvik (s `before: true` před něj), `remove` odebrání, jinak úprava sérií a poznámek. Použité záznamy neměň.
 4. `node tools/plan.mjs preview --from stav.json` ukáže rozdíl. Řádek PŘESKOČENO znamená, že cvik v plánu není a název nesedí.
 5. `npm test`, větev, PR, po souhlasu a zelených testech merge do `main`. Pages se nasadí samy.
 6. Uživateli řekni: uložit rozdělaný trénink, appku úplně zavřít a znovu otevřít. Objeví se „Plán je upravený“. Pak znovu načti „Stav“ a ověř, že ve `flags` je `planUpdate:<id>`.
