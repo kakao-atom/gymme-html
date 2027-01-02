@@ -29,16 +29,22 @@ export function parseSetupText(text) {
 
 /**
  * Připojí appku podle odkazu a smaže ho z adresy. Když se spojení nepovede, zůstane, aby stačilo stránku obnovit.
- * V prohlížeči na iPhonu osobní odkaz zůstává v adrese a jen se ukáže návod (`guide`): přidáním na plochu se uloží
- * do ikony. Ta ho pak předává při každém spuštění, proto ho připojená nebo ručně odpojená appka z plochy tiše zahodí.
+ * V prohlížeči na iPhonu osobní odkaz zůstává v adrese i po připojení a ukáže se návod (`guide`, ten appku i připojí):
+ * přidáním na plochu se odkaz uloží do ikony. Ta ho pak předává při každém spuštění,
+ * proto ho připojená nebo ručně odpojená appka z plochy tiše zahodí.
  */
 export async function openSetupLink({ hash, sync, place = 'browser', connect, clear, notify, guide }) {
   const connection = readSetupLink(hash);
   if (!connection) return;
   const isIcon = place === 'homescreen';
+  const isGuided = place === 'apple-browser' && Boolean(connection.personId);
   if (sync.enabled) {
-    clear();
     const isSame = sync.url === connection.url && sync.token === connection.token;
+    if (isGuided && isSame) {
+      guide(connection);
+      return;
+    }
+    clear();
     if (!isSame && !isIcon) notify('Appka už je připojená k jiné tabulce. Nejdřív ji v Nastavení odpoj.');
     return;
   }
@@ -46,7 +52,7 @@ export async function openSetupLink({ hash, sync, place = 'browser', connect, cl
     clear();
     return;
   }
-  if (place === 'apple-browser' && connection.personId) {
+  if (isGuided) {
     guide(connection);
     return;
   }

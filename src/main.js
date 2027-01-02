@@ -21,7 +21,7 @@ import { createCalendarView } from './views/kalendar/calendar-view.js';
 import { openDeviceOwner } from './views/nastaveni/people-section.js';
 import { openSettings, refreshSyncSection } from './views/nastaveni/settings-sheet.js';
 import { openOnboarding } from './views/onboarding/onboarding.js';
-import { openInstallGuide } from './views/install-guide.js';
+import { openLinkPanel } from './views/install-guide.js';
 import { createTrainingView } from './views/trenink/training-view.js';
 import { createWorkout } from './views/trenink/workout.js';
 
@@ -116,26 +116,28 @@ document.addEventListener('visibilitychange', () => {
 });
 
 const clearLink = () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
-let installGuide = null;
-/** iPhone: odkaz zůstává v adrese, aby se přidáním na plochu uložil do ikony. */
-function showInstallGuide(connection) {
-  installGuide?.close();
-  installGuide = openInstallGuide({ onContinue: async () => {
-    try {
-      await data.connect(connection);
-    } catch (error) {
-      toast(`Tabulka se nepřipojila. ${error.message}`, true);
-    }
-    const isConnected = store.get().settings.sync.enabled;
-    if (isConnected) clearLink();
-    return isConnected;
+let linkPanel = null;
+const ownerText = (personId) => (personId && !needsOwner(store.get(), personId) ? `Připojeno. Telefon patří: ${personName(store.get(), personId)}.` : 'Připojeno.');
+/** Připojí appku podle odkazu a ukazuje průběh. Neúspěšné první stažení je chyba, lidé z tabulky by chyběli. */
+function openLink(connection, options) {
+  linkPanel?.close();
+  const isConnected = store.get().settings.sync.enabled;
+  linkPanel = openLinkPanel({ ...options, connect: async () => {
+    if (isConnected) return 'Tady v Safari už je Gymme připojené.';
+    if (await data.connect(connection)) return ownerText(connection.personId);
+    if (store.get().settings.sync.enabled) throw new Error(engine.status().text);
+    return null;
   } });
+  return linkPanel.promise;
 }
 
-/** Otevření soukromého odkazu: tabulka se připojí sama. */
+/** Otevření soukromého odkazu: tabulka se připojí sama. Na iPhonu odkaz zůstává v adrese, aby se uložil do ikony. */
 const connectFromLink = () => openSetupLink({
   hash: window.location.hash, sync: store.get().settings.sync, place: runPlace(window),
-  connect: data.connect, notify: (text) => toast(text, true), clear: clearLink, guide: showInstallGuide });
+  connect: async (connection) => {
+    if (!(await openLink(connection))) throw new Error('Připojení se nedokončilo.');
+  }, notify: (text) => toast(text, true), clear: clearLink,
+  guide: (connection) => openLink(connection, { hasSteps: true, onContinue: clearLink }) });
 window.addEventListener('hashchange', connectFromLink);
 
 if (readSetupLink(window.location.hash)) app.updateSettings({ hasSeenOnboarding: true });

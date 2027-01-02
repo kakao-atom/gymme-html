@@ -75,6 +75,8 @@ test('odkaz pro konkrétního člověka se přečte zpátky', () => {
 test('v Safari na iPhonu se osobní odkaz nespotřebuje, aby se dostal do ikony', async () => {
   assert.deepEqual(await runAt('apple-browser', mineHash), [['guide', MINE]]);
   assert.deepEqual(await runAt('apple-browser', hashOf(createSetupLink(PAGE, CONNECTION))), [['connect', CONNECTION], ['clear']]);
+  assert.deepEqual(await runAt('apple-browser', mineHash, { enabled: true, ...CONNECTION }), [['guide', MINE]], 'po připojení a obnovení stránky musí jít pořád přidat na plochu');
+  assert.deepEqual((await runAt('apple-browser', mineHash, { enabled: true, url: CONNECTION.url, token: 'jiny' })).map(([name]) => name), ['clear', 'notify']);
 });
 
 test('z plochy a v ostatních prohlížečích osobní odkaz připojí rovnou', async () => {
